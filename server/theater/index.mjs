@@ -1196,9 +1196,9 @@ export async function handle(request, response, path) {
 
        Not in the tool but here: the tool builds documents and knows
        nothing of sessions. When printing it disappears.             */
-    if (meins && (project.personen || []).some(x => x.b === meins))
-      text = text.replace('<body>',
-        '<body>' + A.backBar(token, meins, !!project.plan?.proben?.length));
+    // with the share button always: the link goes to a computer for printing
+    text = text.replace('<body>', '<body>' + A.backBar(token,
+      meins && (project.personen || []).some(x => x.b === meins) ? meins : '', !!project.plan?.proben?.length));
     /* Comments: the member signed in, else the person the path names. */
     {
       const who = await memberFrom(request);

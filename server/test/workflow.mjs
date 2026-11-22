@@ -236,6 +236,7 @@ const bookPeople = [...r.text.matchAll(/\/rolle\/([A-Za-z%0-9.]+)"/g)].map(m => 
 if (printBase) {
   const d1 = await call('GET', printBase + '/gesamt');
   check('document /gesamt', d1.status === 200 && d1.text.length > 1000, d1.text.length + ' B');
+  check('the document offers its link to send to a computer', /id="barshare"/.test(d1.text));
   const d2 = await call('GET', printBase + '/probenplan');
   check('the old plan document leads to the whole script', d2.status === 303 &&
         /\/gesamt$/.test(d2.res.headers.get('location') || ''), 'status ' + d2.status);

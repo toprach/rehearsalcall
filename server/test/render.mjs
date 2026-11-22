@@ -168,6 +168,7 @@ for (const { code } of LANGUAGES) {
     memberHomeDirecting: () => AD.memberPage(project, project.personen[2], { kind: 'good', key: 'home.info_saved' }, null),
     switchPage: () => A.switchPage(project, person, project.personen[1], '/theater/druck/t/mit/PUCK', '/theater/mit'),
     backBar: () => A.backBar('tok', 'OBERON', true),
+    backBarAnyone: () => '<html><body>' + A.backBar('tok', '', false) + '<p>x</p>'.repeat(40) + '</body></html>',
     myDatesPage: () => A.myDatesPage(project, person, datesResult, { kind: 'good', key: 'r.now_fixed', values: { p1: 'P01' } }),
     datesPage: () => A.datesPage(project, datesResult, null),
     datesShare: () => A.datesPage(project, datesResult, { kind: 'good', key: 'r.fixed', values: { p1: 'P01' } },

@@ -2186,7 +2186,7 @@ function switchPage(project, current, target, backPath, goto) {
    --------------------------------------------------------------------- */
 function backBar(printToken, personShort, hasPlan) {
   const zu = '/theater/druck/' + encodeURIComponent(printToken) +
-             '/mit/' + encodeURIComponent(personShort);
+             '/mit/' + encodeURIComponent(personShort || '');
   /* Styles of its own, because the document brings its own and knows
      nothing of the application's classes. When printing, the bar
      disappears - it has no business in the booklet.                  */
@@ -2198,16 +2198,33 @@ function backBar(printToken, personShort, hasPlan) {
   .backbar a { display:inline-block; padding:.3rem .7rem; border-radius:.3rem;
                 border:1px solid #b3272d; color:#b3272d; text-decoration:none;
                 font-weight:600 }
-  .backbar a:hover { background:#b3272d; color:#fff }
+  .backbar a:hover, .backbar button:hover { background:#b3272d; color:#fff }
+  .backbar button { font:inherit; font-weight:600; padding:.3rem .7rem; border-radius:.3rem;
+                     border:1px solid #b3272d; color:#b3272d; background:#fff; cursor:pointer }
   .backbar .hint { color:#6b655c; font-size:.82rem }
   @media print { .backbar { display:none !important } }
   </style>
   <div class="backbar">
-    <a href="${zu}?goto=zeiten">${h(t('bar.dates'))}</a>
+    ${personShort ? `<a href="${zu}?goto=zeiten">${h(t('bar.dates'))}</a>
     <a href="/theater/druck/${encodeURIComponent(printToken)}/gesamt?ich=${
-      encodeURIComponent(personShort)}">${h(t('bar.full'))}</a>
-    <span class="hint">${h(t('bar.hint'))}</span>
-  </div>`;
+      encodeURIComponent(personShort)}">${h(t('bar.full'))}</a>` : ''}
+    <button type="button" id="barshare">${h(t('bar.share'))}</button>
+    <span class="hint">${h(t('bar.hint'))} ${h(t('bar.share_hint'))}</span>
+  </div>
+  <script>
+  /* The link of this document, to print it on a computer: the phone's
+     share menu where there is one, else the clipboard. */
+  (function () {
+    var b = document.getElementById('barshare'); if (!b) return;
+    b.addEventListener('click', function () {
+      var url = location.href;
+      if (navigator.share) { navigator.share({ title: document.title, url: url }).catch(function () {}); return; }
+      var done = function () { b.textContent = ${JSON.stringify(t('bar.copied'))}; };
+      if (navigator.clipboard) navigator.clipboard.writeText(url).then(done, function () { prompt('', url); });
+      else prompt('', url);
+    });
+  })();
+  </script>`;
 }
 function myDatesPage(project, person, result, m, opt = {}) {
   const showAll = !!opt.all;

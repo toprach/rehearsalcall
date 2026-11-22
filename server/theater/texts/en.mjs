@@ -181,6 +181,9 @@ export const en = {
   'bar.dates':   'Dates',
   'bar.full':    'Full script, marked for me',
   'bar.hint':   'These buttons are not printed.',
+  'bar.share':  'Share link',
+  'bar.share_hint': 'To print, send the link to a computer and print it there in the browser.',
+  'bar.copied': 'Link copied',
 
   /* ---------- asking before working as somebody else ---------- */
   'switch.title':   'Working as somebody else',

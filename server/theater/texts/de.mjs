@@ -179,6 +179,9 @@ export const de = {
   'bar.dates':   'Termine',
   'bar.full':    'Gesamtskript, für mich markiert',
   'bar.hint':   'Diese Knöpfe werden nicht mitgedruckt.',
+  'bar.share':  'Link teilen',
+  'bar.share_hint': 'Zum Drucken den Link an einen Computer schicken und dort im Browser drucken.',
+  'bar.copied': 'Link kopiert',
 
   /* ---------- asking before working as somebody else ---------- */
   'switch.title':   'Für jemand anderen arbeiten',
