@@ -2011,15 +2011,23 @@ const speechHtml = s => h(s).replace(/\([^()]*\)/g, m => `<i class="dir">${m}</i
 
 function playPage(project, person, blocks, starts, comments) {
   const me = person.b;
+  /* The own names in a direction, whole words only: the short name and
+     every name the person speaks under - a role on the stage of the play
+     within the play too - in any of its spellings ("MRS.CLACKETT",
+     "Mrs Clackett", "MRS.C."): dots and spaces do not count, nor case. */
+  const ownNames = new Set([me]);
+  for (const b of blocks) if (b.kind === 'speech' && b.own) { if (b.who) ownNames.add(b.who); if (b.said) ownNames.add(b.said); }
+  const pattern = [...ownNames].map(n => n.split(/[.\s]+/).filter(Boolean)
+      .map(p => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[.\\s]*') + (/\.$/.test(n) ? '\\.?' : ''))
+    .filter(Boolean).sort((a, b) => b.length - a.length);
+  const names = pattern.length ? new RegExp('(?<![\\p{L}\\p{N}])(?:' + pattern.join('|') + ')(?![\\p{L}\\p{N}])', 'giu') : null;
   const markName = (text) => {
-    // the own name in a direction, whole word only
+    if (!names) return h(text);
     const parts = [];
-    let i = 0, idx;
-    const isWord = c => !!c && /[\p{L}\p{N}]/u.test(c);
-    while ((idx = text.indexOf(me, i)) >= 0) {
-      const ok = !isWord(text.charAt(idx - 1)) && !isWord(text.charAt(idx + me.length));
-      parts.push(h(text.slice(i, idx)), ok ? `<mark class="me">${h(me)}</mark>` : h(me));
-      i = idx + me.length;
+    let i = 0;
+    for (const m of text.matchAll(names)) {
+      parts.push(h(text.slice(i, m.index)), `<mark class="me">${h(m[0])}</mark>`);
+      i = m.index + m[0].length;
     }
     parts.push(h(text.slice(i)));
     return parts.join('');

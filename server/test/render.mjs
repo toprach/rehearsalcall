@@ -279,6 +279,20 @@ for (const { code } of LANGUAGES) {
   console.log((ok ? '  ok    ' : '  FAIL  ') + 'start page: vote, answer, count, note, the assistant asked too');
   if (!ok) failures++;
 }
+// the play: the own names in a direction - the stage role too, in any spelling
+{
+  const A = views('de', '/theater/mit/stueck', {});
+  const p = { id: 'x', titel: 'T', personen: [{ id: 'p1', b: 'MICKEY', name: 'M' }] };
+  const html = A.playPage(p, p.personen[0], [
+    { kind: 'dir', text: 'MRS.CLACKETT kommt, Mickey schaut. MRS CLACKETT, Mrs.Clackett, MRS.C. und MICKEY. MICKEYS nicht, TIM nicht.' },
+    { kind: 'speech', nr: 1, who: 'Mrs Clackett', said: 'MRS.C.', text: 'x', own: true },
+    { kind: 'speech', nr: 2, who: 'MICKEY', said: 'MICKEY', text: 'y', own: true },
+    { kind: 'speech', nr: 3, who: 'TIM', said: 'TIM', text: 'z', own: false }], {}, []);
+  const marked = (html.match(/<mark class="me">[^<]*<\/mark>/g) || []).map(m => m.replace(/<[^>]+>/g, ''));
+  const ok = marked.join('|') === 'MRS.CLACKETT|Mickey|MRS CLACKETT|Mrs.Clackett|MRS.C.|MICKEY';
+  console.log((ok ? '  ok    ' : '  FAIL  ') + 'play: the stage role is marked in directions too' + (ok ? '' : ' ' + marked.join('|')));
+  if (!ok) failures++;
+}
 // performances from a tickets page: day, month, time, marks; the year from the presale start and the order
 {
   const page = '<script type="application/json">{"start":"2026-11-02"}</script><ol class="termine">' +

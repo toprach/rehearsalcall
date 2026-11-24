@@ -146,6 +146,7 @@ export function wholePlay(structure, b) {
     if (e.typ === 'kapitel') out.push({ kind: 'chapter', text: e.text || '', act: /^\d+\.$/.test(e.kapitel || '') });
     else if (isDirection(e)) out.push({ kind: 'dir', text: e.text || '' });
     else if (isSpeech(e) && !e.gestrichen) out.push({ kind: 'speech', nr: e.nr ?? null, who: e.figur || e.sprecher_im_text || '',
+                                     said: e.sprecher_im_text || '',
                                      text: e.text || '', cont: e.typ === 'fortsetzung', own: speaks(e, b), cut: !!e.gestrichen });
   }
   return out;
