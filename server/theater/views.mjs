@@ -1820,7 +1820,7 @@ function memberPage(project, person, m, realSelf, opt = {}) {
       who = x.frei ? '' : group.map(nameOf).join(', ');
     }
     return `<div class="home-item" id="${anchor}"><div class="home-date"><a class="home-link" href="${dayLink(x.iso)}">${when}
-        <span class="home-what"><b>${h(titleOf(x))}</b><span class="small muted">${
+        <span class="home-what"><b>${h(titleOf(x)).replace(/\+/g, '+<wbr>')}</b><span class="small muted">${
           t('date.clock', { from: h(own?.von || x.von || ''), to: h(own?.bis || x.bis || '') })}${x.ort ? ' \u00b7 ' + h(x.ort) : ''}</span>${
           x.inhalt ? `<span class="small">${h(x.inhalt)}</span>` : ''}${who ? `<span class="small muted">${h(who)}</span>` : ''}</span></a>
         ${badge}</div>${extra}</div>`;

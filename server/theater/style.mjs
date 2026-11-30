@@ -591,7 +591,7 @@ export const STYLE = uprightMedia(`
   .ens-mine button { margin:0 }
   .home-date.out .home-day b, .home-date.out .home-what b { color:var(--muted) }
   .home-day { flex:0 0 3.2rem; display:flex; flex-direction:column; text-align:center; line-height:1.25 }
-  .home-what { flex:1 1 auto; min-width:0; display:flex; flex-direction:column; line-height:1.35 }
+  .home-what { flex:1 1 auto; min-width:0; display:flex; flex-direction:column; line-height:1.35; overflow-wrap:anywhere }
   .tag { font-size:.75rem; font-weight:700; padding:.15rem .45rem; border-radius:3px; white-space:nowrap;
          background:var(--chip); color:var(--chip-ink) }
   .tag.in { background:var(--in); color:var(--in-ink) }
