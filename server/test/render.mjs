@@ -17,7 +17,7 @@ import { uprightMedia } from '../theater/upright.mjs';
 import { origin } from '../theater/throttle.mjs';
 import { parseShows } from '../theater/shows.mjs';
 import { feedFor } from '../theater/ics.mjs';
-import { ensembleEntry, ensembleFill, answerEnsemble, ensembleCount, archivePast, oneDatePerDay } from '../theater/dates.mjs';
+import { cancelFree, ensembleEntry, ensembleFill, answerEnsemble, ensembleCount, archivePast, oneDatePerDay } from '../theater/dates.mjs';
 
 const project = {
   id: 'abcd1234', titel: 'Test <Play>',
@@ -275,13 +275,19 @@ for (const { code } of LANGUAGES) {
   const sorry = A.memberPage(out, out.personen[0], null, null);
   const dir = AD.memberPage(out, project.personen[2], null, null);
   const assist = AD.memberPage(project, project.personen[0], null, null);
+  // a free rehearsal one is set for: "in it" opens "I cannot", and who said it is out
+  const freeOpen = A.memberPage(project, project.personen[0], null, null, { offen: 'F-a1b2c3' });
+  const freeOut = A.memberPage({ ...project, termine: project.termine.map(x => x.probe_id === 'F-a1b2c3'
+    ? { ...x, gruppe: ['PUCK'], zeiten: { PUCK: x.zeiten.PUCK }, abgesagt: { OBERON: x.zeiten.OBERON } } : x) }, project.personen[0], null, null);
   const ok = count(plain) === 0 && plain.includes('offen=F-e1e2e3') && plain.includes('Dabei: alle') && !plain.includes('Antwort fehlt') &&
     plain.includes('Act 2 &lt;by heart&gt;') && !plain.includes('name="text"') && !plain.includes('ohne Sie') && plain.includes('AUFFÜHRUNG 19:30') &&
     count(open) === 1 && open.includes('value="nein"') && open.includes('Ich kann leider nicht.') &&
     count(sorry) === 1 && sorry.includes('value="ja"') && sorry.includes('Schade, Sie werden uns fehlen!') && sorry.includes('kann nicht: O. Berg') &&
     !sorry.includes('value="gelesen"') &&
     dir.includes('name="text"') && count(dir) === 0 && (dir.match(/value="gelesen"/g) || []).length === 1 &&
-    dir.includes('kann bei der Ensemble-Probe am') && !dir.includes('offen=') &&
+    dir.includes('kann bei der Probe am') && !dir.includes('offen=') &&
+    plain.includes('offen=F-a1b2c3') && count(freeOpen) === 1 && freeOpen.includes('Ich kann leider nicht.') &&
+    count(freeOut) === 1 && freeOut.includes('Schade, Sie werden uns fehlen!') && !freeOut.includes('offen=F-a1b2c3') &&
     assist.includes('name="text"') && assist.includes('offen=F-e1e2e3');
   console.log((ok ? '  ok    ' : '  FAIL  ') + 'start page: everybody in, I cannot, notices for the director');
   if (!ok) failures++;
@@ -318,6 +324,20 @@ for (const { code } of LANGUAGES) {
     /SUMMARY:AUFF\u00dcHRUNG \u2013 Premiere <b> \u2013 Test <Play>/.test(feed) && /DTSTART:20991231T193000/.test(feed) &&
     /DTEND:20991231T223000/.test(feed) && /UID:abcd1234-auff-2100-01-09@rehearsalcall/.test(feed);
   console.log((ok ? '  ok    ' : '  FAIL  ') + 'performances: read from a page, in the calendar feed' + (ok ? '' : ' ' + JSON.stringify(got)));
+  if (!ok) failures++;
+}
+// a free rehearsal: who is set for it can say they cannot, and take it back
+{
+  const e = { probe_id: 'F-f', frei: true, iso: '2099-01-05', von: '14:00', bis: '18:00', bestaetigt: true,
+              gruppe: ['A', 'B'], zeiten: { A: { von: '14:00', bis: '17:00' }, B: { von: '15:30', bis: '18:00' } } };
+  const steps = [
+    cancelFree(e, 'B', 'nein', '2099-01-01') && e.gruppe.join() === 'A' && e.abgesagt.B.von === '15:30' && e.bis === '17:00',
+    !cancelFree(e, 'B', 'nein', '2099-01-01'), !cancelFree(e, 'C', 'nein', '2099-01-01'), !cancelFree(e, 'A', 'nein', '2099-01-06'),
+    cancelFree(e, 'B', 'ja', '2099-01-01') && e.gruppe.join() === 'A,B' && !e.abgesagt && e.bis === '18:00',
+    !cancelFree({ ...e, ensemble: true }, 'A', 'nein', '2099-01-01'),
+  ];
+  const ok = steps.every(Boolean);
+  console.log((ok ? '  ok    ' : '  FAIL  ') + 'free rehearsal: I cannot, and back' + (ok ? '' : ' ' + JSON.stringify(steps)));
   if (!ok) failures++;
 }
 // an ensemble rehearsal: everybody in, "I cannot" takes one out and back, survives a new time, the day being over, the old answers

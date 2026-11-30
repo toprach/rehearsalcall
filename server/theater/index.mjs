@@ -19,7 +19,7 @@ import * as S from './storage.mjs';
 import { views, h } from './views.mjs';
 import { fromHeader, isLanguage, language } from './texts.mjs';
 import { proposeDates, calendarDays, directorsOf, archivePast, freeEntry, freeNames, freeDetail,
-  oneDatePerDay, displayDays, dayView, ensembleEntry, answerEnsemble, isEnsemble } from './dates.mjs';
+  oneDatePerDay, displayDays, dayView, ensembleEntry, answerEnsemble, isEnsemble, cancelFree } from './dates.mjs';
 import { peopleOf, summaryOf } from './plan.mjs';
 import { readForm } from './formdata.mjs';
 import * as B from './revise.mjs';
@@ -1283,10 +1283,12 @@ export async function handle(request, response, path) {
       const { fields } = await readForm(request);
       const mayDirect = (ctx.regieProject === project.id || ctx.directorProject === project.id) && !ctx.who?.real;
       if (String(fields.action) === 'abstimmen') {
-        const entry = (project.termine || []).find(t => t.probe_id === String(fields.probe || '') && isEnsemble(t));
+        // an ensemble rehearsal, or a free one the person is (or was) set for
+        const entry = (project.termine || []).find(t => t.probe_id === String(fields.probe || '') && t.frei);
         const answer = String(fields.antwort || '');
-        const was = entry?.antworten?.[person.b] || '';
-        if (person.regie || !entry || !answerEnsemble(project, entry, person.b, answer))
+        const was = isEnsemble(entry) ? entry?.antworten?.[person.b] || '' : entry?.abgesagt?.[person.b] ? 'nein' : '';
+        if (person.regie || !entry || !(isEnsemble(entry) ? answerEnsemble(project, entry, person.b, answer)
+                                                          : cancelFree(entry, person.b, answer)))
           return html(response, A.memberPage(project, person, { kind: 'error', key: 'ens.gone' }, realSelf));
         entry.geaendert = new Date().toISOString();
         /* The director hears of it on the start page until it is read: a
@@ -1500,6 +1502,11 @@ export async function handle(request, response, path) {
           ? ensembleEntry(project, iso, time(fields.von), time(fields.bis), place, id, there)
           : freeEntry(project, iso, times, place, id);
         if (!entry) return answer(400, { ok: false, reason: 'invalid' });
+        // who said they cannot come stays so, unless the director set them again
+        if (!entry.ensemble && there?.abgesagt) {
+          const still = Object.fromEntries(Object.entries(there.abgesagt).filter(([b]) => !entry.zeiten?.[b]));
+          if (Object.keys(still).length) entry.abgesagt = still;
+        }
         const inhalt = 'inhalt' in fields ? String(fields.inhalt || '').trim().slice(0, 300) : (there?.inhalt || '');
         if (inhalt) entry.inhalt = inhalt;
         entry.gehalten = there?.gehalten || new Date().toISOString(); entry.von_wem = there?.von_wem || person.b;

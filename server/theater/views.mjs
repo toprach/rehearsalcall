@@ -1814,6 +1814,16 @@ function memberPage(project, person, m, realSelf, opt = {}) {
       } else if (!person.regie) {
         badge = `<a class="tag in tap" href="/theater/mit?offen=${encodeURIComponent(x.probe_id)}#${anchor}">${t('home.badge_in')} \u25be</a>`;
       }
+    } else if (x.frei && !person.regie && x.abgesagt?.[person.b]) {
+      // set for it, and said they cannot come
+      badge = `<span class="tag">${t('ens.row_no')}</span>`;
+      extra = `<div class="home-extra sorry"><b>${t('ens.sorry_title')}</b><span>${t('ens.sorry_what')}</span>${
+        vote(x, 'ja', t('ens.back'), 'linkish')}</div>`;
+    } else if (x.frei && !person.regie && group.includes(person.b)) {
+      if (opt.offen === x.probe_id) {
+        badge = `<span class="tag in">${t('home.badge_in')}</span>`;
+        extra = `<div class="home-extra">${vote(x, 'nein', t('ens.cannot'), 'quiet cannot')}<a class="small" href="/theater/mit#${anchor}">${t('ens.keep')}</a></div>`;
+      } else badge = `<a class="tag in tap" href="/theater/mit?offen=${encodeURIComponent(x.probe_id)}#${anchor}">${t('home.badge_in')} \u25be</a>`;
     } else {
       // only "in it" - nothing for the director, who is in every one
       if (!person.regie && group.includes(person.b)) badge = `<span class="tag in">${t('home.badge_in')}</span>`;

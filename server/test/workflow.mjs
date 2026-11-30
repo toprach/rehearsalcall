@@ -712,7 +712,7 @@ for (const b of cast) {
       cookies = asDirector;
       home = await call('GET', '/theater/mit');
       const note = (/name="action" value="gelesen"><input type="hidden" name="id" value="([0-9a-f]+)"/.exec(home.text) || [])[1];
-      check('the director sees who cannot come, to be read', !!note && /(cannot come to the ensemble rehearsal|kann bei der Ensemble-Probe)/.test(home.text) &&
+      check('the director sees who cannot come, to be read', !!note && /(cannot come to the rehearsal|kann bei der Probe am)/.test(home.text) &&
             /(cannot come|kann nicht): /.test(home.text), (/(cannot come|kann nicht)[^<]*/.exec(home.text) || [''])[0]);
       home = await post('/theater/mit', { action: 'gelesen', id: note || 'x' });
       check('and marks it read', home.status === 200 && !/value="gelesen"/.test(home.text));
@@ -721,7 +721,7 @@ for (const b of cast) {
       check('the member is in it after all', good(back) && !/(we will miss you|Sie werden uns fehlen)/.test(back.text), say(back));
       cookies = asDirector;
       home = await call('GET', '/theater/mit');
-      check('and the director hears of that too', /(in the ensemble rehearsal on [^<]* after all|doch dabei)/.test(home.text) && /value="gelesen"/.test(home.text));
+      check('and the director hears of that too', /(in the rehearsal on [^<]* after all|bei der Probe am [^<]* doch dabei)/.test(home.text) && /value="gelesen"/.test(home.text));
       const ask = await post('/theater/mit/termine', { action: 'nachricht', rehearsal: e.id });
       const text = decodeURIComponent((ask.res.headers.get('location') || '').split('text=')[1] || '');
       check('its message says everybody is in it', ask.status === 303 && /Ensemble rehearsal|Ensemble-Probe/.test(text) &&

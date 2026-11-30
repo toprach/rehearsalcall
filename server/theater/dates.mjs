@@ -328,6 +328,24 @@ export function answerEnsemble(project, entry, b, answer, today = isoDate(new Da
   ensembleFill(project, entry);
   return true;
 }
+/* A free rehearsal (not an ensemble one): somebody set for it says they
+   cannot come ('nein') - their time moves from zeiten to abgesagt, so
+   they are out of it - or takes that back ('ja'). The date runs on from
+   the earliest to the latest of those still in it. False when the date
+   is over, the person was not in it (or not out), or the answer is neither. */
+export function cancelFree(entry, b, answer, today = isoDate(new Date())) {
+  if (!entry?.frei || isEnsemble(entry) || !entry.iso || entry.iso < today) return false;
+  const zeiten = { ...(entry.zeiten || {}) }, abgesagt = { ...(entry.abgesagt || {}) };
+  if (answer === 'nein' && zeiten[b]) { abgesagt[b] = zeiten[b]; delete zeiten[b]; }
+  else if (answer === 'ja' && abgesagt[b]) { zeiten[b] = abgesagt[b]; delete abgesagt[b]; }
+  else return false;
+  entry.zeiten = zeiten;
+  entry.gruppe = Object.keys(zeiten);
+  if (Object.keys(abgesagt).length) entry.abgesagt = abgesagt; else delete entry.abgesagt;
+  const all = Object.values(zeiten);
+  if (all.length) { entry.von = all.map(z => z.von).sort()[0]; entry.bis = all.map(z => z.bis).sort().pop(); }
+  return true;
+}
 /* For the day panel: one's own answer, and everybody as a row - who is
    in first, then who cannot. */
 const ensembleView = (project, entry, person) => {
