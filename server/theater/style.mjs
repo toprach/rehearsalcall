@@ -576,6 +576,10 @@ export const STYLE = uprightMedia(`
   .home-date { display:flex; gap:.8rem; align-items:center; padding:.6rem .8rem; border-bottom:1px solid var(--rule);
                color:inherit; text-decoration:none; min-height:2.75rem }
   .home-date:last-child { border-bottom:0 }
+  .home-date.show { box-shadow:inset 3px 0 0 #5b2a86; background:rgba(91,42,134,.06) }
+  .home-date.show b { color:#5b2a86 } html[data-theme="dark"] .home-date.show b { color:#c9a4ea }
+  .ens-mine { display:flex; align-items:center; gap:.4rem; flex-wrap:wrap; margin:.2rem 0 .6rem }
+  .ens-mine button { margin:0 }
   .home-date.out .home-day b, .home-date.out .home-what b { color:var(--muted) }
   .home-day { flex:0 0 3.2rem; display:flex; flex-direction:column; text-align:center; line-height:1.25 }
   .home-what { flex:1 1 auto; min-width:0; display:flex; flex-direction:column; line-height:1.35 }

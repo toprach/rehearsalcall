@@ -271,12 +271,18 @@ for (const { code } of LANGUAGES) {
   const dir = AD.memberPage(project, project.personen[2], null, null);
   // the assistant directs as well, but is asked like everybody else
   const assist = AD.memberPage(project, project.personen[0], null, null);
-  const ok = ask.includes('name="action" value="abstimmen"') && ask.includes('value="ja"') && ask.includes('Antwort fehlt') &&
-    ask.includes('Act 2 &lt;by heart&gt;') && !ask.includes('name="text"') &&
-    said.includes('Ja, dabei') && said.includes('value="nein"') && !said.includes('Antwort fehlt') &&
-    dir.includes('name="text"') && dir.includes('1 Ja \u00b7 0 Nein \u00b7 1 ohne Antwort') && !dir.includes('value="abstimmen"') &&
-    assist.includes('name="text"') && assist.includes('value="abstimmen"') && assist.includes('1 Ja \u00b7 0 Nein');
-  console.log((ok ? '  ok    ' : '  FAIL  ') + 'start page: vote, answer, count, note, the assistant asked too');
+  // two ensemble rehearsals without an answer: one question only, the second announced
+  const two = { ...project, termine: [...project.termine, { ...project.termine.find(x => x.ensemble), probe_id: 'F-e9', iso: '2099-10-05', antworten: {} }] };
+  const one = A.memberPage(two, project.personen[0], null, null);
+  const count = html => (html.match(/value="abstimmen"/g) || []).length;
+  const ok = count(ask) === 2 && ask.includes('value="ja"') && ask.includes('Antwort fehlt') &&
+    ask.includes('Act 2 &lt;by heart&gt;') && !ask.includes('name="text"') && !ask.includes('ohne Sie') &&
+    ask.includes('AUFFÜHRUNG 19:30') && ask.includes('Zugesagt (1): PUCK') &&
+    count(said) === 0 && said.includes('>dabei<') && !said.includes('Antwort fehlt') &&
+    dir.includes('name="text"') && count(dir) === 0 && !dir.includes('Antwort fehlt') && !dir.includes('>dabei<') &&
+    assist.includes('name="text"') && count(assist) === 2 &&
+    count(one) === 2 && one.includes('Danach noch 1 weitere Frage');
+  console.log((ok ? '  ok    ' : '  FAIL  ') + 'start page: one question at a time, the whole plan, the assistant asked too');
   if (!ok) failures++;
 }
 // the play: the own names in a direction - the stage role too, in any spelling

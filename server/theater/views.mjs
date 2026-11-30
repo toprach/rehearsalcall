@@ -1729,11 +1729,13 @@ const offlinePage = () => page({ title: t('pwa.offline_t'), narrow: true, body: 
     <p class="muted">${t('pwa.offline')}</p>
     <p><a class="btn quiet" href="/theater/mit">${t('pwa.retry')}</a></p>` });
 
-/* The member's start page: what the director has to say, the
-   ensemble rehearsals waiting for an answer, the next fixed dates with
-   whether one is in them, and the way to one's own times. The director
-   and the assistant write the note here and see how the answers stand. */
-const HOME_DATES = 6;
+/* The member's start page: what the director has to say, at most one
+   question - the first ensemble rehearsal one has not answered yet; the
+   next comes once that is answered - and the whole rehearsal plan of
+   the company from today to the last performance, each date with what
+   is rehearsed and who comes, marked "in it" or "answer missing". The
+   director and the assistant write the note here. An answer is changed
+   in the day panel of the calendar. */
 function memberPage(project, person, m, realSelf) {
   const v = project.verfuegbar?.[person.id] || {};
   const evenings = Object.values(v.tage || {}).filter(x => x && x.von).length;
@@ -1763,85 +1765,60 @@ function memberPage(project, person, m, realSelf) {
         ? `<span class="small muted">${h(day(project.regie_info.zeit.slice(0, 10)).date)}</span>` : ''}</div>
       <p class="home-infotext">${h(info)}</p></section>` : '';
 
-  /* the ensemble rehearsals: a question for each member, the count for the director */
-  const ensembles = coming.filter(isEnsemble);
+  /* one question at a time: the first ensemble rehearsal without an answer */
   const vote = (x, answer, label, cls) => actionForm('/theater/mit', 'abstimmen', { probe: x.probe_id, antwort: answer },
     `<button type="submit" class="${cls}">${h(label)}</button>`);
-  const voteBoxes = ensembles.map(x => {
-    const d = day(x.iso, 'long');
-    const when = `${h(d.wd)}, ${h(d.date)}`;
-    const where = `${t('date.clock', { from: h(x.von), to: h(x.bis) })}${x.ort ? ' · ' + h(x.ort) : ''}`;
-    const said = x.antworten?.[person.b] || '';
-    // one's own answer: everybody but the director is asked, the assistant too
-    const mine = person.regie ? '' : said
-      ? `<p class="home-row"><span>${said === 'ja' ? t('ens.said_yes') : t('ens.said_no')}</span>
-        ${said === 'ja' ? vote(x, 'nein', t('ens.change_no'), 'quiet mini') : vote(x, 'ja', t('ens.change_yes'), 'quiet mini')}</p>`
-      : `<p><b>${t('ens.question')}</b></p>
-        <div class="home-yesno">${vote(x, 'ja', t('ens.yes'), 'big yes')}${vote(x, 'nein', t('ens.no'), 'big quiet')}</div>`;
-    if (mayDirect) {
-      const c = ensembleCount(project, x), all = c.ja.length + c.nein.length + c.offen.length || 1;
-      const names = list => list.map(p => h(p.name || p.b)).join(', ');
-      return `<section class="box home-vote">
-        <p class="home-h vote">${t('ens.title')}</p>
-        <p class="home-when"><b>${when}</b><br><span class="small muted">${where}</span></p>
-        ${mine}
-        <div class="home-bar" role="img" aria-label="${h(t('ens.count', { ja: c.ja.length, nein: c.nein.length, offen: c.offen.length }))}">
-          <i class="ja" style="width:${(c.ja.length / all * 100).toFixed(1)}%"></i><i class="nein" style="width:${(c.nein.length / all * 100).toFixed(1)}%"></i></div>
-        <p class="small">${t('ens.count', { ja: c.ja.length, nein: c.nein.length, offen: c.offen.length })}</p>
-        ${c.offen.length ? `<details open><summary class="small"><b>${t('ens.open_list', { n: c.offen.length })}</b></summary><p class="small">${names(c.offen)}</p></details>` : ''}
-        ${c.nein.length ? `<details><summary class="small"><b>${t('ens.no_list', { n: c.nein.length })}</b></summary><p class="small">${names(c.nein)}</p></details>` : ''}
-        ${c.ja.length ? `<details><summary class="small"><b>${t('ens.yes_list', { n: c.ja.length })}</b></summary><p class="small">${names(c.ja)}</p></details>` : ''}
-        <p class="home-row left">${actionForm('/theater/mit/termine', 'nachricht', { rehearsal: x.probe_id },
-          `<button class="quiet mini" type="submit">${h(t('date.whatsapp'))}</button>`, { newWindow: true })}
-          <a class="small" href="${dayLink(x.iso)}">${t('ens.edit')}</a></p>
-      </section>`;
-    }
-    if (person.regie) return '';
-    if (said) return `<section class="box home-vote done">
-        <p class="home-row"><span><span class="home-h">${t('ens.title')} · ${h(d.date)}</span><br>${
-          said === 'ja' ? t('ens.said_yes') : t('ens.said_no')}</span>
-        ${said === 'ja' ? vote(x, 'nein', t('ens.change_no'), 'quiet mini') : vote(x, 'ja', t('ens.change_yes'), 'quiet mini')}</p>
-      </section>`;
+  const open = person.regie ? [] : coming.filter(x => isEnsemble(x) && !x.antworten?.[person.b]);
+  const voteBox = open.length ? (() => {
+    const x = open[0], d = day(x.iso, 'long');
     return `<section class="box home-vote ask">
         <p class="home-h vote">${t('ens.title')}</p>
-        <p class="home-when"><b>${when}</b><br>${where}${x.inhalt ? `<br><span class="small muted">${h(x.inhalt)}</span>` : ''}</p>
-        ${mine}
+        <p class="home-when"><b>${h(d.wd)}, ${h(d.date)}</b><br>${t('date.clock', { from: h(x.von), to: h(x.bis) })}${
+          x.ort ? ' · ' + h(x.ort) : ''}${x.inhalt ? `<br><span class="small muted">${h(x.inhalt)}</span>` : ''}</p>
+        <p><b>${t('ens.question')}</b></p>
+        <div class="home-yesno">${vote(x, 'ja', t('ens.yes'), 'big yes')}${vote(x, 'nein', t('ens.no'), 'big quiet')}</div>
+        ${open.length > 1 ? `<p class="small muted" style="margin:.6rem 0 0">${t('ens.more', { n: open.length - 1 })}</p>` : ''}
       </section>`;
-  }).join('');
+  })() : '';
+  // whoever has entered no evening yet is asked for that, too
+  const callBox = !person.regie && !evenings ? `<div class="box important callout">
+      <p><b>${t('mem.call_title')}</b></p>
+      <p class="small muted">${t('mem.call_what')}</p>
+      <a class="btn big" href="/theater/mit/zeiten">${t('mem.call_go')}</a>
+    </div>` : '';
 
-  /* the next fixed dates, and whether one is in them */
-  const rows = coming.slice(0, HOME_DATES).map(x => {
+  /* the whole plan: every fixed date from today, and the performances */
+  const nameOf = b => { const x = (project.personen || []).find(p => p.b === b); return x?.name || b; };
+  const rows = [
+    ...coming.map(x => ({ iso: x.iso, von: x.von || '', x })),
+    ...(project.auffuehrungen?.liste || []).filter(a => a?.iso >= today).map(a => ({ iso: a.iso, von: a.von || '', show: a })),
+  ].sort((a, b) => (a.iso + a.von).localeCompare(b.iso + b.von)).map(r => {
+    const d = day(r.iso);
+    const when = `<span class="home-day"><span class="small">${h(d.wd)}</span><b>${h(d.date)}</b></span>`;
+    if (r.show) return `<a class="home-date show" href="${dayLink(r.iso)}">${when}
+        <span class="home-what"><b>${t('show.title')} ${h(r.show.von)}</b>${
+          r.show.notiz ? `<span class="small muted">${h(r.show.notiz)}</span>` : ''}</span></a>`;
+    const x = r.x;
     const group = x.gruppe || plan.find(p => p.id === x.probe_id)?.gruppe || [];
     const own = x.frei ? x.zeiten?.[person.b] : null;
     const said = isEnsemble(x) ? x.antworten?.[person.b] || '' : '';
-    let badge;
-    if (person.regie) {
-      const c = isEnsemble(x) ? ensembleCount(project, x) : null;
-      badge = c ? `<span class="tag">${t('ens.count_short', { ja: c.ja.length, offen: c.offen.length })}</span>` : '';
-    } else if (isEnsemble(x) && !said) badge = `<span class="tag open">${t('home.badge_open')}</span>`;
-    else badge = group.includes(person.b) ? `<span class="tag in">${t('home.badge_in')}</span>`
-      : `<span class="tag out">${t('home.badge_out')}</span>`;
-    const d = day(x.iso);
-    const out = !person.regie && !group.includes(person.b) && !(isEnsemble(x) && !said);
-    return `<a class="home-date${out ? ' out' : ''}" href="${dayLink(x.iso)}">
-        <span class="home-day"><span class="small">${h(d.wd)}</span><b>${h(d.date)}</b></span>
+    // only "in it" or "answer missing" - nothing for the director, who is in every one
+    const badge = person.regie ? ''
+      : isEnsemble(x) && !said ? `<span class="tag open">${t('home.badge_open')}</span>`
+      : group.includes(person.b) ? `<span class="tag in">${t('home.badge_in')}</span>` : '';
+    const c = isEnsemble(x) ? ensembleCount(project, x) : null;
+    const who = c ? t('ens.yes_list', { n: c.ja.length }) + (c.ja.length ? ': ' + c.ja.map(p => p.name || p.b).join(', ') : '')
+      : x.frei ? '' : group.map(nameOf).join(', ');
+    return `<a class="home-date" href="${dayLink(x.iso)}">${when}
         <span class="home-what"><b>${h(titleOf(x))}</b><span class="small muted">${
-          t('date.clock', { from: h(own?.von || x.von || ''), to: h(own?.bis || x.bis || '') })}${x.ort ? ' · ' + h(x.ort) : ''}</span></span>
+          t('date.clock', { from: h(own?.von || x.von || ''), to: h(own?.bis || x.bis || '') })}${x.ort ? ' · ' + h(x.ort) : ''}</span>${
+          x.inhalt ? `<span class="small">${h(x.inhalt)}</span>` : ''}${who ? `<span class="small muted">${h(who)}</span>` : ''}</span>
         ${badge}</a>`;
   }).join('');
   const datesBox = `<section class="home-dates">
       <div class="home-row"><h2>${t('home.dates_title')}</h2><a class="small" href="/theater/mit/zeiten">${t('home.dates_all')}</a></div>
       ${rows ? `<div class="home-list">${rows}</div>` : `<p class="small muted">${t('home.dates_none')}</p>`}
     </section>`;
-
-  const timesBox = person.regie ? `<section class="home-times">
-      <a class="btn big" href="/theater/mit/zeiten">${t('ens.create')}</a>
-      <p class="small muted">${t('ens.create_hint')}</p>
-      <p class="small muted">${t('mem.my_times')}: ${t('mem.director_always')} \u00b7 <a href="/theater/mit/zeiten">${t('mem.director_go')}</a></p></section>`
-    : `<section class="home-times">
-      ${!evenings ? `<p class="small"><b>${t('mem.call_title')}</b> ${t('mem.call_what')}</p>` : ''}
-      <a class="btn big" href="/theater/mit/zeiten">${t('home.times_go')}</a>
-      <p class="small muted">${evenings ? t('home.times_n', { n: evenings }) : t('home.times_none')}</p></section>`;
 
   return page({ title: who, nav: navMember(project, person), tabbar: memberTabbar(project, person), narrow: true, body: `
     <p class="eyebrow">${h(project.titel)}</p>
@@ -1853,9 +1830,9 @@ function memberPage(project, person, m, realSelf) {
         t('mem.back_to', { name: h(realSelf.name || realSelf.b) }) + '</button>')}
       </div>` : ''}
     ${infoBox}
-    ${voteBoxes}
+    ${voteBox}
+    ${callBox}
     ${datesBox}
-    ${timesBox}
     ${project.druck_token ? `<p class="small muted">${t('mem.docs',
       { url: '/theater/druck/' + h(project.druck_token) })}</p>` : ''}
 ` });
@@ -2653,6 +2630,7 @@ function myTimesPage(project, person, m, days, views, ics = '', opt = {}) {
                 frei_title: ${js('free.panel_title')}, frei_nobody: ${js('free.nobody')}, frei_pick: ${js('free.pick')},
                 frei_leer: ${js('free.said_nothing')}, frei_all: ${js('free.all')}, frei_all_go: ${js('free.all_go')}, frei_discard: ${js('free.discard_confirm')}, show: ${js('show.title')},
                 ens_count: ${js('ens.count')}, ens_row_no: ${js('ens.row_no')}, ens_row_open: ${js('ens.row_open')},
+                ens_mine: ${js('ens.mine')}, ens_ja: ${js('ens.yes')}, ens_nein: ${js('ens.no')},
                 frei_name: ${js('free.title', { who: '#' })}, frei_what: ${js('free.what_label')},
                 ens_title: ${js('ens.title')}, ens_kind: ${js('ens.kind')}, ens_pick: ${js('ens.kind_pick')},
                 ens_all: ${js('ens.kind_all')}, ens_what: ${js('ens.kind_what')}, ens_go: ${js('ens.go')},
@@ -2871,7 +2849,22 @@ function myTimesPage(project, person, m, days, views, ics = '', opt = {}) {
             '<table class="probe-ro ens">' + D.antworten.map(function (r) {
               return '<tr class="' + (r.a || 'offen') + (r.b === ME ? ' me' : '') + '"><td>' + esc(r.name) + '</td><td class="t">' +
                 esc(r.a === 'ja' ? D.von + '–' + D.bis : r.a === 'nein' ? W.ens_row_no : W.ens_row_open) + '</td></tr>';
-            }).join('') + '</table>';
+            }).join('') + '</table>' +
+            // one's own answer, changed here until the day is over
+            (D.asked && !D.past && D.id ? '<div class="ens-mine"><span>' + esc(W.ens_mine) + '</span> ' +
+              ['ja', 'nein'].map(function (a) {
+                return '<button type="button" class="mini' + (D.antwort === a ? '' : ' quiet') + '" data-antwort="' + a + '">' +
+                  esc(a === 'ja' ? W.ens_ja : W.ens_nein) + '</button>';
+              }).join(' ') + '</div>' : '');
+          var meine = function () {
+            [].forEach.call(pane.querySelectorAll('.ens-mine button'), function (b) {
+              b.onclick = function () {
+                fetch('/theater/mit', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/x-www-form-urlencoded' },
+                  body: new URLSearchParams({ action: 'abstimmen', probe: D.id, antwort: b.dataset.antwort }).toString() })
+                  .then(function (r) { if (r.ok) back(iso, true); else alert(W.failed); }).catch(function () { alert(W.failed); });
+              };
+            });
+          };
           var what = D && D.inhalt ? '<div class="frei-inhalt small">' + esc(W.frei_what_line.replace('#', D.inhalt)) + '</div>' : '';
           if (!regie || past) {
             pane.innerHTML = head +
@@ -2890,7 +2883,7 @@ function myTimesPage(project, person, m, days, views, ics = '', opt = {}) {
                   .then(function (x) { if (x.ok) back(iso, true); else alert(W.failed); }).catch(function () { alert(W.failed); });
               };
             });
-            zeige(tab || 'probe');
+            meine(); zeige(tab || 'probe');
             return;
           }
           // who can be in it: whoever gave time that day, and whoever is in it already;
@@ -3018,7 +3011,7 @@ function myTimesPage(project, person, m, days, views, ics = '', opt = {}) {
             post({ action: 'loesen', rehearsal: D.id }).then(function (r) { if (r.ok) back(iso); else alert(W.failed); })
               .catch(function () { alert(W.failed); });
           };
-          zeige(tab || (D ? 'probe' : 'zeit'));
+          meine(); zeige(tab || (D ? 'probe' : 'zeit'));
         })();
         if (!withProbe) zeige('zeit');
 

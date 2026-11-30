@@ -327,7 +327,7 @@ export function answerEnsemble(entry, b, answer, today = isoDate(new Date())) {
 const ensembleView = (project, entry, person) => {
   const c = ensembleCount(project, entry);
   const row = a => x => ({ b: x.b, name: x.name || x.b, a });
-  return { ensemble: true, antwort: entry.antworten?.[person.b] || '',
+  return { ensemble: true, antwort: entry.antworten?.[person.b] || '', asked: !person.regie,
            count: { ja: c.ja.length, nein: c.nein.length, offen: c.offen.length },
            antworten: [...c.ja.map(row('ja')), ...c.offen.map(row('')), ...c.nein.map(row('nein'))] };
 };
