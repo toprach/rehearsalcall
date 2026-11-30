@@ -17,7 +17,7 @@ import { uprightMedia } from '../theater/upright.mjs';
 import { origin } from '../theater/throttle.mjs';
 import { parseShows } from '../theater/shows.mjs';
 import { feedFor } from '../theater/ics.mjs';
-import { ensembleEntry, answerEnsemble, ensembleCount, archivePast, oneDatePerDay } from '../theater/dates.mjs';
+import { ensembleEntry, ensembleFill, answerEnsemble, ensembleCount, archivePast, oneDatePerDay } from '../theater/dates.mjs';
 
 const project = {
   id: 'abcd1234', titel: 'Test <Play>',
@@ -262,27 +262,28 @@ for (const { code } of LANGUAGES) {
   console.log((ok ? '  ok    ' : '  FAIL  ') + 'throttle: forged X-Forwarded-For entries are ignored');
   if (!ok) failures++;
 }
-// the start page: the question, the answer, the director's count and note
+// the start page: everybody in an ensemble rehearsal, "I cannot", the director's notices and note
 {
   const A = views('de', '/theater/mit', {});
   const AD = views('de', '/theater/mit', { regieProject: project.id });
-  const ask = A.memberPage(project, project.personen[0], null, null);
-  const said = A.memberPage(project, project.personen[1], null, null);
-  const dir = AD.memberPage(project, project.personen[2], null, null);
-  // the assistant directs as well, but is asked like everybody else
-  const assist = AD.memberPage(project, project.personen[0], null, null);
-  // two ensemble rehearsals without an answer: one question only, the second announced
-  const two = { ...project, termine: [...project.termine, { ...project.termine.find(x => x.ensemble), probe_id: 'F-e9', iso: '2099-10-05', antworten: {} }] };
-  const one = A.memberPage(two, project.personen[0], null, null);
   const count = html => (html.match(/value="abstimmen"/g) || []).length;
-  const ok = count(ask) === 2 && ask.includes('value="ja"') && ask.includes('Antwort fehlt') &&
-    ask.includes('Act 2 &lt;by heart&gt;') && !ask.includes('name="text"') && !ask.includes('ohne Sie') &&
-    ask.includes('AUFFÜHRUNG 19:30') && ask.includes('Zugesagt (1): PUCK') &&
-    count(said) === 0 && said.includes('>dabei<') && !said.includes('Antwort fehlt') &&
-    dir.includes('name="text"') && count(dir) === 0 && !dir.includes('Antwort fehlt') && !dir.includes('>dabei<') &&
-    assist.includes('name="text"') && count(assist) === 2 &&
-    count(one) === 2 && one.includes('Danach noch 1 weitere Frage');
-  console.log((ok ? '  ok    ' : '  FAIL  ') + 'start page: one question at a time, the whole plan, the assistant asked too');
+  const plain = A.memberPage(project, project.personen[0], null, null);
+  const open = A.memberPage(project, project.personen[0], null, null, { offen: 'F-e1e2e3' });
+  const out = { ...project, termine: project.termine.map(x => x.ensemble ? { ...x, antworten: { OBERON: 'nein' } } : x),
+                absagen: [{ id: 'n1', probe_id: 'F-e1e2e3', iso: '2099-10-03', b: 'OBERON', zeit: '2099-09-01T10:00:00Z' },
+                          { id: 'n2', probe_id: 'F-e1e2e3', iso: '2099-10-03', b: 'PUCK', zeit: '2099-09-01T10:00:00Z', gelesen: '2099-09-02T10:00:00Z' }] };
+  const sorry = A.memberPage(out, out.personen[0], null, null);
+  const dir = AD.memberPage(out, project.personen[2], null, null);
+  const assist = AD.memberPage(project, project.personen[0], null, null);
+  const ok = count(plain) === 0 && plain.includes('offen=F-e1e2e3') && plain.includes('Dabei: alle') && !plain.includes('Antwort fehlt') &&
+    plain.includes('Act 2 &lt;by heart&gt;') && !plain.includes('name="text"') && !plain.includes('ohne Sie') && plain.includes('AUFFÜHRUNG 19:30') &&
+    count(open) === 1 && open.includes('value="nein"') && open.includes('Ich kann leider nicht.') &&
+    count(sorry) === 1 && sorry.includes('value="ja"') && sorry.includes('Schade, Sie werden uns fehlen!') && sorry.includes('kann nicht: O. Berg') &&
+    !sorry.includes('value="gelesen"') &&
+    dir.includes('name="text"') && count(dir) === 0 && (dir.match(/value="gelesen"/g) || []).length === 1 &&
+    dir.includes('kann bei der Ensemble-Probe am') && !dir.includes('offen=') &&
+    assist.includes('name="text"') && assist.includes('offen=F-e1e2e3');
+  console.log((ok ? '  ok    ' : '  FAIL  ') + 'start page: everybody in, I cannot, notices for the director');
   if (!ok) failures++;
 }
 // the play: the own names in a direction - the stage role too, in any spelling
@@ -319,30 +320,33 @@ for (const { code } of LANGUAGES) {
   console.log((ok ? '  ok    ' : '  FAIL  ') + 'performances: read from a page, in the calendar feed' + (ok ? '' : ' ' + JSON.stringify(got)));
   if (!ok) failures++;
 }
-// an ensemble rehearsal: answers move people in and out, survive a change of time and the day being over
+// an ensemble rehearsal: everybody in, "I cannot" takes one out and back, survives a new time, the day being over, the old answers
 {
   const p = { personen: [{ b: 'A' }, { b: 'B' }, { b: 'R', regie: true }], termine: [] };
   const e = ensembleEntry(p, '2099-01-05', '10:00', '12:00', 'Hall', 'F-x');
   const steps = [
-    !!e && e.gruppe.length === 0,
-    answerEnsemble(e, 'A', 'ja', '2099-01-01') && e.gruppe.join() === 'A' && e.zeiten.A.bis === '12:00',
-    answerEnsemble(e, 'B', 'nein', '2099-01-01') && e.gruppe.join() === 'A',
-    answerEnsemble(e, 'A', 'nein', '2099-01-01') && e.gruppe.length === 0,
-    answerEnsemble(e, 'A', 'ja', '2099-01-01'),
-    !answerEnsemble(e, 'A', 'vielleicht', '2099-01-01'), !answerEnsemble(e, 'A', 'ja', '2099-01-06'),
+    !!e && e.gruppe.join() === 'A,B' && e.zeiten.B.bis === '12:00',
+    answerEnsemble(p, e, 'B', 'nein', '2099-01-01') && e.gruppe.join() === 'A' && e.antworten.B === 'nein',
+    answerEnsemble(p, e, 'B', 'ja', '2099-01-01') && e.gruppe.join() === 'A,B' && !e.antworten.B,
+    answerEnsemble(p, e, 'B', 'nein', '2099-01-01'),
+    !answerEnsemble(p, e, 'A', 'vielleicht', '2099-01-01'), !answerEnsemble(p, e, 'A', 'nein', '2099-01-06'),
     ensembleCount(p, e).ja.length === 1 && ensembleCount(p, e).nein.length === 1 && ensembleCount(p, e).offen.length === 0,
   ];
   const moved = ensembleEntry(p, '2099-01-05', '14:00', '17:00', 'Hall', 'F-x', e);
-  steps.push(moved.antworten.A === 'ja' && moved.zeiten.A.von === '14:00' && moved.antworten.B === 'nein');
+  steps.push(moved.antworten.B === 'nein' && moved.zeiten.A.von === '14:00' && moved.gruppe.join() === 'A');
   steps.push(!ensembleEntry(p, '2099-01-05', '17:00', '14:00', '', 'F-y'));
+  // the answers of before 30.11.: a yes or none is in, a no stays out
+  const old = ensembleFill(p, { ensemble: true, iso: '2099-01-07', von: '10:00', bis: '11:00', antworten: { A: 'ja', B: 'nein' }, gruppe: ['A'] });
+  steps.push(old.gruppe.join() === 'A' && JSON.stringify(old.antworten) === '{"B":"nein"}' &&
+             ensembleFill(p, { ensemble: true, von: '1', bis: '2', antworten: { A: 'ja' } }).gruppe.join() === 'A,B');
   p.termine = [moved, { probe_id: 'P1', iso: '2099-01-05', von: '18:00', bis: '19:00', bestaetigt: true, gruppe: ['B'] }];
   oneDatePerDay(p);
-  steps.push(p.termine.includes(moved) && moved.antworten.A === 'ja');
+  steps.push(p.termine.includes(moved) && moved.antworten.B === 'nein');
   p.termine = [moved];
   archivePast(p, '2099-02-01');
-  steps.push(p.verlauf[0].ensemble === true && p.verlauf[0].antworten.A === 'ja');
+  steps.push(p.verlauf[0].ensemble === true && p.verlauf[0].antworten.B === 'nein');
   const ok = steps.every(Boolean);
-  console.log((ok ? '  ok    ' : '  FAIL  ') + 'ensemble rehearsal: answers, change, history' + (ok ? '' : ' ' + JSON.stringify(steps)));
+  console.log((ok ? '  ok    ' : '  FAIL  ') + 'ensemble rehearsal: everybody in, I cannot, old answers, history' + (ok ? '' : ' ' + JSON.stringify(steps)));
   if (!ok) failures++;
 }
 console.log('  version ' + (ABOUT.version || '(none)'));

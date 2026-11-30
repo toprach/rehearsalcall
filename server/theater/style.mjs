@@ -573,11 +573,20 @@ export const STYLE = uprightMedia(`
   .home-bar i { display:block } .home-bar .ja { background:var(--good) } .home-bar .nein { background:var(--muted) }
   .home-dates { margin:1.4rem 0 }
   .home-list { background:var(--card); border:1px solid var(--rule); border-radius:4px; margin-top:.4rem }
-  .home-date { display:flex; gap:.8rem; align-items:center; padding:.6rem .8rem; border-bottom:1px solid var(--rule);
-               color:inherit; text-decoration:none; min-height:2.75rem }
-  .home-date:last-child { border-bottom:0 }
-  .home-date.show { box-shadow:inset 3px 0 0 #5b2a86; background:rgba(91,42,134,.06) }
-  .home-date.show b { color:#5b2a86 } html[data-theme="dark"] .home-date.show b { color:#c9a4ea }
+  .home-item { border-bottom:1px solid var(--rule) } .home-item:last-child { border-bottom:0 }
+  .home-date { display:flex; gap:.6rem; align-items:center; padding:.6rem .8rem; min-height:2.75rem }
+  .home-link { flex:1 1 auto; min-width:0; display:flex; gap:.8rem; align-items:center; color:inherit; text-decoration:none }
+  .home-item.show { box-shadow:inset 3px 0 0 #5b2a86; background:rgba(91,42,134,.06) }
+  .home-item.show b { color:#5b2a86 } html[data-theme="dark"] .home-item.show b { color:#c9a4ea }
+  .tag.tap { text-decoration:none; border:1px solid currentColor; padding:.35rem .55rem }
+  .home-extra { display:flex; flex-direction:column; gap:.4rem; margin:0 .8rem .7rem; padding:.6rem .7rem;
+                border-radius:4px; background:var(--chip) }
+  .home-extra form, .home-extra button { margin:0 }
+  .home-extra button.cannot { width:100%; font-weight:700; color:var(--accent); border-color:var(--accent) }
+  .home-extra.sorry { background:#fbeeee; border:1px solid #e3b5b7 } .home-extra.sorry b { color:#7d1c20 }
+  html[data-theme="dark"] .home-extra.sorry { background:#3a1d1f; border-color:#6b2c30 } html[data-theme="dark"] .home-extra.sorry b { color:#f2a5a8 }
+  button.linkish { background:none; border:0; padding:0; color:var(--accent); text-decoration:underline; font-size:.88rem; cursor:pointer }
+  .home-absagen { border-color:var(--ask-edge); background:var(--ask) } .home-absagen .home-row { margin:.4rem 0 }
   .ens-mine { display:flex; align-items:center; gap:.4rem; flex-wrap:wrap; margin:.2rem 0 .6rem }
   .ens-mine button { margin:0 }
   .home-date.out .home-day b, .home-date.out .home-what b { color:var(--muted) }

@@ -672,8 +672,8 @@ for (const b of cast) {
       const gone = await post('/theater/termine', { action: 'loesen', rehearsal: j.id });
       check('and cancels it', good(gone) && !new RegExp('value="' + j.id + '"').test(gone.text), say(gone));
 
-      /* An ensemble rehearsal on the same day: everybody is asked on the
-         start page, a yes puts the person in, the director sees the count. */
+      /* An ensemble rehearsal on the same day: everybody is in it; whoever
+         cannot says so on the start page, the director sees it there until read. */
       cookies = '';
       await call('GET', ich || '/theater/ich/x');
       const asDirector = cookies;
@@ -685,42 +685,52 @@ for (const b of cast) {
       check('the director sets an ensemble rehearsal', set.status === 200 && e.ok && /Ensemble/.test(e.names || '') && e.von === '10:00', set.text.slice(0, 200));
       let home = await post('/theater/mit', { action: 'info', text: 'Act 2 <by heart>' });
       check('the director writes the note on the start page', good(home) && home.text.includes('Act 2 &lt;by heart&gt;') && /name="text"/.test(home.text), say(home));
-      check('and sees the ensemble rehearsal in the plan, without a question', /Ensemble/.test(home.text) && !/value="abstimmen"/.test(home.text));
+      check('and sees the ensemble rehearsal in the plan, everybody in it', /Ensemble/.test(home.text) && /(In it: everybody|Dabei: alle)/.test(home.text) && !/value="abstimmen"/.test(home.text));
       clean('start page of the director', home);
       cookies = member;
       home = await call('GET', '/theater/mit');
-      clean('start page with a question', home);
-      check('a member reads the note and is asked', home.text.includes('Act 2 &lt;by heart&gt;') && !/name="text"/.test(home.text) &&
-            new RegExp('value="abstimmen"><input type="hidden" name="probe" value="' + e.id + '"').test(home.text));
+      clean('start page with an ensemble rehearsal', home);
+      check('a member reads the note and is in it, without a question', home.text.includes('Act 2 &lt;by heart&gt;') && !/name="text"/.test(home.text) &&
+            !/value="abstimmen"/.test(home.text) && new RegExp('offen=' + e.id).test(home.text));
+      const tz = await call('GET', '/theater/mit/zeiten');
+      check('and in it on the calendar', /"ensemble":true/.test(tz.text) && /"antwort":"","asked":true/.test(tz.text));
+      const opened = await call('GET', '/theater/mit?offen=' + e.id);
+      check('"in it" offers "I cannot"', new RegExp('name="probe" value="' + e.id + '"><input type="hidden" name="antwort" value="nein"').test(opened.text));
       const odd = await post('/theater/mit', { action: 'abstimmen', probe: e.id, antwort: 'maybe' });
       check('an answer that is neither is refused', errorNotice(odd), say(odd));
       const noInfo = await post('/theater/mit', { action: 'info', text: 'mine now' });
       check('a member cannot write the note', errorNotice(noInfo), say(noInfo));
-      const yes = await post('/theater/mit', { action: 'abstimmen', probe: e.id, antwort: 'ja' });
-      check('the member says yes, and the question is gone', good(yes) && !/value="abstimmen"/.test(yes.text) && !/answer missing|Antwort fehlt/.test(yes.text), say(yes));
-      const tz = await call('GET', '/theater/mit/zeiten');
-      check('and is in it on the calendar', /"ensemble":true/.test(tz.text) && /"antwort":"ja"/.test(tz.text));
       const no = await post('/theater/mit', { action: 'abstimmen', probe: e.id, antwort: 'nein' });
-      check('and may change the answer', good(no) && !/value="abstimmen"/.test(no.text) && !/without you|ohne Sie/.test(no.text) &&
-            /"antwort":"nein"/.test((await call('GET', '/theater/mit/zeiten')).text), say(no));
-      await post('/theater/mit', { action: 'abstimmen', probe: e.id, antwort: 'ja' });
-      check('the day panel lists who comes, who does not, who has not answered', /"count":\{"ja":1,"nein":0,"offen":\d+\},"antworten":\[\{"b":"[^"]+","name":"[^"]+","a":"ja"\}/.test(tz.text));
+      check('the member cannot come and is asked to tell the director', no.status === 200 && /(we will miss you|Sie werden uns fehlen)/.test(no.text) &&
+            /value="ja"/.test(no.text), say(no));
+      check('and is out of it in the day panel', /"antwort":"nein"/.test((await call('GET', '/theater/mit/zeiten')).text));
       {
         const feed = (await call('GET', ich + '/kalender.ics')).text.replace(/\r\n /g, '');
-        check('and the calendar event says so too', /(Coming|Zugesagt) \(1\): /.test(feed) && /(Not coming|Abgesagt) \(0\)/.test(feed) &&
-              /(No answer yet|Ausst\\u00e4ndig|Ausständig) \(\d+\): /.test(feed), feed.slice(feed.indexOf('Ensemble'), feed.indexOf('Ensemble') + 300));
+        check('the calendar event says who cannot come', /(Cannot come|Kann nicht) \(1\): /.test(feed) && /(In it|Dabei) \(\d+\): /.test(feed),
+              feed.slice(feed.indexOf('Ensemble'), feed.indexOf('Ensemble') + 300));
       }
       cookies = asDirector;
       home = await call('GET', '/theater/mit');
-      check('the director sees who said yes in the plan', /(Coming|Zugesagt) \(1\): /.test(home.text), (/(Coming|Zugesagt) [^<]*/.exec(home.text) || [''])[0]);
+      const note = (/name="action" value="gelesen"><input type="hidden" name="id" value="([0-9a-f]+)"/.exec(home.text) || [])[1];
+      check('the director sees who cannot come, to be read', !!note && /(cannot come to the ensemble rehearsal|kann bei der Ensemble-Probe)/.test(home.text) &&
+            /(cannot come|kann nicht): /.test(home.text), (/(cannot come|kann nicht)[^<]*/.exec(home.text) || [''])[0]);
+      home = await post('/theater/mit', { action: 'gelesen', id: note || 'x' });
+      check('and marks it read', home.status === 200 && !/value="gelesen"/.test(home.text));
+      cookies = member;
+      const back = await post('/theater/mit', { action: 'abstimmen', probe: e.id, antwort: 'ja' });
+      check('the member is in it after all', good(back) && !/(we will miss you|Sie werden uns fehlen)/.test(back.text), say(back));
+      cookies = asDirector;
+      home = await call('GET', '/theater/mit');
+      check('and the director hears of that too', /(in the ensemble rehearsal on [^<]* after all|doch dabei)/.test(home.text) && /value="gelesen"/.test(home.text));
       const ask = await post('/theater/mit/termine', { action: 'nachricht', rehearsal: e.id });
       const text = decodeURIComponent((ask.res.headers.get('location') || '').split('text=')[1] || '');
-      check('its message asks to answer on the start page', ask.status === 303 && /Ensemble rehearsal|Ensemble-Probe/.test(text) &&
-            /yes or no|Ja oder Nein/.test(text) && /\/theater\/mit$/.test(text.trim()), text.slice(0, 300));
+      check('its message says everybody is in it', ask.status === 303 && /Ensemble rehearsal|Ensemble-Probe/.test(text) &&
+            /(Everybody is in it|Alle sind dabei)/.test(text) && /\/theater\/mit$/.test(text.trim()), text.slice(0, 300));
+      await post('/theater/mit', { action: 'abstimmen', probe: e.id, antwort: 'nein' });
       const moved = await post('/theater/mit/termine', { action: 'frei', ensemble: '1', iso: day, von: '14:00', bis: '16:00', place: 'Hall <west>' });
       let e2 = {}; try { e2 = JSON.parse(moved.text); } catch {}
       home = await call('GET', '/theater/mit');
-      check('a new time keeps the answers', e2.ok && e2.id === e.id && /(Coming|Zugesagt) \(1\)/.test(home.text) && /14:00/.test(home.text), moved.text.slice(0, 200));
+      check('a new time keeps everybody in it', e2.ok && e2.id === e.id && /(In it: everybody|Dabei: alle)/.test(home.text) && /14:00/.test(home.text), moved.text.slice(0, 200));
       cookies = director;
       const dpe = await call('GET', '/theater/termine');
       clean('dates page with an ensemble rehearsal', dpe);

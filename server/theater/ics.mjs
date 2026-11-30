@@ -68,7 +68,7 @@ export function feedFor(project, person, base) {
   // an ensemble rehearsal: who comes, who does not, who has not answered - fresh at every fetch
   const answers = (x) => {
     const c = ensembleCount(project, x), names = list => list.map(p => p.name || p.b).join(', ');
-    return [['ja', 'ens.yes_list'], ['nein', 'ens.no_list'], ['offen', 'ens.open_list']]
+    return [['ja', 'ens.yes_list'], ['nein', 'ens.no_list']]
       .map(([k, key]) => t(key, { n: c[k].length }) + (c[k].length ? ': ' + names(c[k]) : '')).join('\n');
   };
 

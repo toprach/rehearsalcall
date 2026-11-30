@@ -35,6 +35,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { ensembleFill } from './dates.mjs';
 
 /* ---------- shared tools ---------- */
 
@@ -328,6 +329,8 @@ export const storageWhere = () => S.kind + ' (' + S.where + ')';
    again since 28.10.2026; it was dropped on read between 14. and 28.10. */
 const retire = p => {
   if (p && p.plan) { p.plan_archiv = p.plan; delete p.plan; }
+  // an ensemble rehearsal has the whole company in it (dates.mjs ensembleFill)
+  for (const t of p?.termine || []) if (t?.ensemble) ensembleFill(p, t);
   return p;
 };
 const search = async test => retire(await S.search(test));

@@ -1285,13 +1285,32 @@ export async function handle(request, response, path) {
       if (String(fields.action) === 'abstimmen') {
         const entry = (project.termine || []).find(t => t.probe_id === String(fields.probe || '') && isEnsemble(t));
         const answer = String(fields.antwort || '');
-        if (person.regie || !entry || !answerEnsemble(entry, person.b, answer))
+        const was = entry?.antworten?.[person.b] || '';
+        if (person.regie || !entry || !answerEnsemble(project, entry, person.b, answer))
           return html(response, A.memberPage(project, person, { kind: 'error', key: 'ens.gone' }, realSelf));
         entry.geaendert = new Date().toISOString();
+        /* The director hears of it on the start page until it is read: a
+           "cannot", or taking one back. Taking back what was not read yet
+           just takes the notice away. */
+        if ((was === 'nein') !== (answer === 'nein')) {
+          const same = n => n.probe_id === entry.probe_id && n.b === person.b && !n.gelesen;
+          const open = (project.absagen || []).find(same);
+          if (open) project.absagen = project.absagen.filter(n => n !== open);
+          else project.absagen = [...(project.absagen || []), { id: crypto.randomBytes(4).toString('hex'),
+            probe_id: entry.probe_id, iso: entry.iso, b: person.b, zeit: new Date().toISOString(),
+            ...(answer === 'nein' ? {} : { zurueck: true }) }].slice(-200);
+        }
         await S.write(project);
         Reminders.refresh(project);
+        // "I cannot" is answered in the row itself; taking it back gets a word here
         return html(response, A.memberPage(project, person,
-          { kind: 'good', key: answer === 'ja' ? 'ens.thanks_yes' : 'ens.thanks_no' }, realSelf));
+          answer === 'ja' ? { kind: 'good', key: 'ens.thanks_back' } : null, realSelf));
+      }
+      if (String(fields.action) === 'gelesen') {
+        if (!mayDirect) return html(response, A.memberPage(project, person, { kind: 'error', key: 'r.not_yours' }, realSelf));
+        const n = (project.absagen || []).find(x => x.id === String(fields.id || ''));
+        if (n) { n.gelesen = new Date().toISOString(); n.gelesen_von = person.b; await S.write(project); }
+        return html(response, A.memberPage(project, person, null, realSelf));
       }
       if (String(fields.action) === 'info') {
         if (!mayDirect) return html(response, A.memberPage(project, person, { kind: 'error', key: 'r.not_yours' }, realSelf));
@@ -1329,7 +1348,8 @@ export async function handle(request, response, path) {
     ctx.share = await bookLinkFor();
     if (person.token) ctx.app = { token: person.token, title: project.titel,
                                  short: PWA.shortNameOf(project.titel, t_(L, 'pwa.short')) };
-    if (second === '') return html(response, A.memberPage(project, person, null, realSelf));
+    if (second === '') return html(response, A.memberPage(project, person, null, realSelf,
+      { offen: new URLSearchParams((request.url || '').split('?')[1] || '').get('offen') || '' }));
 
     /* A rehearsal of the old derived plan, from a link that went round:
        the dates, where rehearsals are now. */

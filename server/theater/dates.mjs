@@ -293,52 +293,57 @@ export function freeEntry(project, iso, times, place, id) {
 }
 
 /* An ensemble rehearsal: a free rehearsal the director sets for one
-   day and time, and everybody of the company is asked whether they
-   come. A yes puts the person into it for the whole time, a no keeps
-   them out; both are noted in antworten: { <person>: 'ja' | 'nein' },
-   so that nobody counts as open any more. The answer can be changed
-   until the day is over. Stored like any free rehearsal, with
-   ensemble: true. An entry that was there before keeps its answers. */
+   day and time, and the whole company is in it - whatever anybody gave
+   for the day; there is no vote. Whoever cannot come says so ("I cannot",
+   noted as antworten: { <person>: 'nein' }) and is out until they take
+   it back. Who is in (gruppe, zeiten) follows from that and is set anew
+   whenever it may have changed - also when the record is read, so that
+   a person added to the company later is in as well. Until 30.11.2026
+   members answered yes or no; a yes or no answer at all now counts as
+   in, a no stays out. Stored like any free rehearsal, with ensemble: true. */
 export const isEnsemble = x => !!(x && x.ensemble);
+export function ensembleFill(project, entry) {
+  if (!isEnsemble(entry)) return entry;
+  const company = (project.personen || []).filter(x => !x.regie).map(x => x.b);
+  const nein = Object.fromEntries(Object.entries(entry.antworten || {}).filter(([b, v]) => v === 'nein' && company.includes(b)));
+  const inIt = company.filter(b => !nein[b]);
+  entry.antworten = nein;
+  entry.gruppe = inIt;
+  entry.zeiten = Object.fromEntries(inIt.map(b => [b, { von: entry.von, bis: entry.bis }]));
+  return entry;
+}
 export function ensembleEntry(project, iso, von, bis, place, id, before = null) {
   const a = asMinutes(von), c = asMinutes(bis);
   if (a == null || c == null || c <= a || !asDate(iso)) return null;
-  const known = new Set((project.personen || []).filter(x => !x.regie).map(x => x.b));
-  const antworten = {};
-  if (isEnsemble(before))
-    for (const [b, v] of Object.entries(before.antworten || {})) if (known.has(b)) antworten[b] = v;
-  const yes = Object.keys(antworten).filter(b => antworten[b] === 'ja');
-  return { probe_id: id, frei: true, ensemble: true, iso, von, bis, bestaetigt: true, ort: place || '',
-           gruppe: yes, zeiten: Object.fromEntries(yes.map(b => [b, { von, bis }])), antworten };
+  return ensembleFill(project, { probe_id: id, frei: true, ensemble: true, iso, von, bis, bestaetigt: true, ort: place || '',
+    antworten: isEnsemble(before) ? { ...(before.antworten || {}) } : {} });
 }
-/* A person answers; false when the date is no ensemble rehearsal, is
-   over, or the answer is neither. */
-export function answerEnsemble(entry, b, answer, today = isoDate(new Date())) {
+/* "I cannot" ('nein') or taking it back ('ja'); false when the date is
+   no ensemble rehearsal, is over, or the answer is neither. */
+export function answerEnsemble(project, entry, b, answer, today = isoDate(new Date())) {
   if (!isEnsemble(entry) || !entry.iso || entry.iso < today || !['ja', 'nein'].includes(answer)) return false;
-  entry.antworten = { ...(entry.antworten || {}), [b]: answer };
-  const zeiten = { ...(entry.zeiten || {}) };
-  if (answer === 'ja') zeiten[b] = { von: entry.von, bis: entry.bis }; else delete zeiten[b];
-  entry.zeiten = zeiten;
-  entry.gruppe = Object.keys(zeiten);
+  const antworten = { ...(entry.antworten || {}) };
+  if (answer === 'nein') antworten[b] = 'nein'; else delete antworten[b];
+  entry.antworten = antworten;
+  ensembleFill(project, entry);
   return true;
 }
-/* For the day panel: one's own answer, and everybody as a row - who
-   said yes, who has not answered, who said no, in that order. */
+/* For the day panel: one's own answer, and everybody as a row - who is
+   in first, then who cannot. */
 const ensembleView = (project, entry, person) => {
   const c = ensembleCount(project, entry);
   const row = a => x => ({ b: x.b, name: x.name || x.b, a });
   return { ensemble: true, antwort: entry.antworten?.[person.b] || '', asked: !person.regie,
-           count: { ja: c.ja.length, nein: c.nein.length, offen: c.offen.length },
-           antworten: [...c.ja.map(row('ja')), ...c.offen.map(row('')), ...c.nein.map(row('nein'))] };
+           count: { ja: c.ja.length, nein: c.nein.length, offen: 0 },
+           antworten: [...c.ja.map(row('ja')), ...c.nein.map(row('nein'))] };
 };
-/* Who said what, and who has not answered yet: the whole company, the
-   directors aside. */
+/* Who is in and who cannot: the whole company, the directors aside.
+   (offen stays empty - nobody has to answer any more.) */
 export function ensembleCount(project, entry) {
   const out = { ja: [], nein: [], offen: [] };
   for (const x of project.personen || []) {
     if (x.regie) continue;
-    const v = entry.antworten?.[x.b];
-    (v === 'ja' ? out.ja : v === 'nein' ? out.nein : out.offen).push(x);
+    (entry.antworten?.[x.b] === 'nein' ? out.nein : out.ja).push(x);
   }
   return out;
 }
