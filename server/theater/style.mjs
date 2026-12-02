@@ -396,6 +396,9 @@ export const STYLE = uprightMedia(`
               justify-content:center; gap:2px; font-size:11px; line-height:1.25; text-align:center; white-space:nowrap;
               color:var(--muted); text-decoration:none; padding:3px 0 }
   .tabbar a svg { width:22px; height:22px; flex:0 0 auto }
+  /* a label may break: at an explicit line break, or at a soft hyphen when the bar is narrow */
+  .tabbar a span { white-space:normal; hyphens:manual; max-width:100% }
+  .tabbar a { justify-content:flex-start }
   .tabbar a.on { color:var(--accent); font-weight:700 }
   /* the name goes on a line of its own: the links keep a basis, so it cannot squeeze in beside them */
   .tabbar { flex-wrap:wrap } .tabbar a { flex:1 1 3rem }

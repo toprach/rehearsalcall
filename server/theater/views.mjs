@@ -75,6 +75,7 @@ const ICONS = {
   play: '<path d="M8 3h9l3 3v13a2 2 0 0 1-2 2H8z"/><path d="M8 7H5v14h11"/><path d="M11 9h6M11 13h6M11 17h4"/>',
   bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
   clapper: '<path d="M4 10h16v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M4 10l1.2-4.6 14.6 2L19 10M8.6 5.9l1.9 4.1M13.6 6.6l1.9 3.4"/>',
+  list: '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>',
   gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
 };
 const icon = (name) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
@@ -1595,7 +1596,7 @@ const DIRECTING = ['/theater/projekt', '/theater/leute', '/theater/skript', '/th
 const barOf = (items) => `<nav class="tabbar">${items.map(([href, label, ico, aria, on]) =>
   `<a href="${href}"${on ?? (pfad === href || pfad.startsWith(href.split('?')[0])) ? ' class="on"' : ''}${
     aria ? ` aria-label="${h(aria)}" title="${h(aria)}"` : ''}>
-    ${icon(ico)}${label ? `<span>${h(label)}</span>` : ''}</a>`).join('')}${
+    ${icon(ico)}${label ? `<span>${h(label).replace(/\n/g, '<br>')}</span>` : ''}</a>`).join('')}${
   // whose view this is - screenshots and borrowed phones say it at once
   ctx.who ? `<div class="tabwho${ctx.who.real ? ' as' : ''}">${ctx.who.real
     ? t('nav.who_as', { name: h(ctx.who.name), real: h(ctx.who.real) }) : h(ctx.who.name)}</div>` : ''}</nav>`;
@@ -1606,11 +1607,13 @@ const barOf = (items) => `<nav class="tabbar">${items.map(([href, label, ico, ar
    more, checking, go to page, back and forward to one's own lines. */
 const playHref = (project) => project?.druck_token
   ? `/theater/druck/${h(project.druck_token)}/gesamt` : '/theater/mit/stueck';
+/* The rehearsal plan (the start page) comes first; the notes sit in
+   the settings menu behind the gear. */
 const memberItems = (project) => [
+  ['/theater/mit', t('navm.tab_plan'), 'list', '', pfad === '/theater/mit'],
   ['/theater/mit/zeiten', t('navm.tab_avail'), 'calendar'],
   ['/theater/mit/heft', t('navm.tab_book'), 'book'],
   [playHref(project), t('navm.tab_play'), 'play'],
-  ['/theater/mit/kommentare', t('navm.tab_notes'), 'note'],
 ];
 const directItem = () => ['/theater/projekt', t('navm.tab_direct'), 'clapper', '',
   DIRECTING.some(x => pfad === x || pfad.startsWith(x + '/'))];
@@ -2152,6 +2155,7 @@ function settingsPage(current, back, m, who) {
     ${who || directs ? `<h2>${t('set.more')}</h2>
     <p class="morelinks">
       ${who ? `<a class="btn quiet" href="/theater/mit">${h(t('set.start'))}</a>` : ''}
+      ${who ? `<a class="btn quiet" href="/theater/mit/kommentare">${h(t('navm.tab_notes'))}</a>` : ''}
       ${who?.project?.druck_token ? `<a class="btn quiet" href="/theater/druck/${h(who.project.druck_token)}">${h(t('navm.scripts'))}</a>` : ''}
       <a class="btn quiet" href="/theater/ueber">${h(t('about.title'))}</a>
       ${who ? `<a class="btn quiet" href="/theater/mit/abmelden">${h(t('nav.signout'))}</a>`
