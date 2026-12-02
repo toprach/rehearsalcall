@@ -137,6 +137,8 @@ export const de = {
   'home.info_saved': 'Info gespeichert.',
   'home.dates_title': 'Probenplan',
   'home.dates_all':  'alle Termine',
+  'home.share_wa':  '&gt; WhatsApp',
+  'home.share_head': 'Aktueller Probenplan:',
   'home.dates_none': 'Noch kein fixer Termin.',
   'home.badge_in':   'dabei',
   'home.badge_out':  'ohne Sie',

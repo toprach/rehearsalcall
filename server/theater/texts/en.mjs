@@ -139,6 +139,8 @@ export const en = {
   'home.info_saved': 'Note saved.',
   'home.dates_title': 'Rehearsal plan',
   'home.dates_all':  'all dates',
+  'home.share_wa':  '&gt; WhatsApp',
+  'home.share_head': 'Current rehearsal plan:',
   'home.dates_none': 'No fixed date yet.',
   'home.badge_in':   'in it',
   'home.badge_out':  'without you',

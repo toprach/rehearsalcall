@@ -289,6 +289,12 @@ for (const { code } of LANGUAGES) {
     plain.includes('offen=F-a1b2c3') && count(freeOpen) === 1 && freeOpen.includes('Ich kann leider nicht.') &&
     count(freeOut) === 1 && freeOut.includes('Schade, Sie werden uns fehlen!') && !freeOut.includes('offen=F-a1b2c3') &&
     assist.includes('name="text"') && assist.includes('offen=F-e1e2e3');
+  // the whole plan as text for WhatsApp: heading, one line per date with time, title and place
+  const wa = decodeURIComponent((plain.match(/href="https:\/\/wa\.me\/\?text=([^"]*)"/) || [])[1] || '');
+  const waOk = wa.startsWith('Aktueller Probenplan:\n\n*') && wa.includes('Ensemble-Probe') && /\* \d\d:\d\d–\d\d:\d\d Uhr · /.test(wa) &&
+    wa.includes('AUFFÜHRUNG') && plain.includes('&gt; WhatsApp');
+  console.log((waOk ? '  ok    ' : '  FAIL  ') + 'start page: the plan shared to WhatsApp');
+  if (!waOk) failures++;
   console.log((ok ? '  ok    ' : '  FAIL  ') + 'start page: everybody in, I cannot, notices for the director');
   if (!ok) failures++;
 }

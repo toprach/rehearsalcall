@@ -1789,11 +1789,17 @@ function memberPage(project, person, m, realSelf, opt = {}) {
     </div>` : '';
 
   /* the whole plan: every fixed date from today, and the performances */
+  const shareLines = [];
   const rows = [
     ...coming.map(x => ({ iso: x.iso, von: x.von || '', x })),
     ...(project.auffuehrungen?.liste || []).filter(a => a?.iso >= today).map(a => ({ iso: a.iso, von: a.von || '', show: a })),
   ].sort((a, b) => (a.iso + a.von).localeCompare(b.iso + b.von)).map(r => {
     const d = day(r.iso);
+    // the same line as plain text, for sharing the plan in a chat
+    shareLines.push(r.show
+      ? [`*${d.wd} ${d.date}* ${r.show.von || ''}`.trim(), t('show.title'), r.show.notiz].filter(Boolean).join(' \u00b7 ')
+      : [`*${d.wd} ${d.date}* ${r.x.von && r.x.bis ? t('date.clock', { from: r.x.von, to: r.x.bis }) : ''}`.trim(),
+          titleOf(r.x), r.x.ort].filter(Boolean).join(' \u00b7 '));
     const when = `<span class="home-day"><span class="small">${h(d.wd)}</span><b>${h(d.date)}</b></span>`;
     if (r.show) return `<div class="home-item show"><div class="home-date"><a class="home-link" href="${dayLink(r.iso)}">${when}
         <span class="home-what"><b>${t('show.title')} ${h(r.show.von)}</b>${
@@ -1839,7 +1845,8 @@ function memberPage(project, person, m, realSelf, opt = {}) {
         ${badge}</div>${extra}</div>`;
   }).join('');
   const datesBox = `<section class="home-dates">
-      <div class="home-row"><h2>${t('home.dates_title')}</h2><a class="small" href="/theater/mit/zeiten">${t('home.dates_all')}</a></div>
+      <div class="home-row"><h2>${t('home.dates_title')}</h2>${shareLines.length
+        ? `<a class="small wa" href="${h('https://wa.me/?text=' + encodeURIComponent(t('home.share_head') + '\n\n' + shareLines.join('\n')))}" target="_blank" rel="noopener">${t('home.share_wa')}</a>` : ''}<a class="small" href="/theater/mit/zeiten">${t('home.dates_all')}</a></div>
       ${rows ? `<div class="home-list">${rows}</div>` : `<p class="small muted">${t('home.dates_none')}</p>`}
     </section>`;
 
