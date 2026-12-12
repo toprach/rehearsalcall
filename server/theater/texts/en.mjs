@@ -36,7 +36,7 @@ export const en = {
   'nav.comments':   'Comments',
   'nav.props': 'Props',
   'prop.title': 'Props',
-  'prop.what': 'Props that can be followed through the script: name, icon and search words. In the script view a prop is picked with the button beside the arrows; every place where a search word appears is then marked \u2013 in the lines and in the stage directions \u2013 and the arrows at the top step from one to the next. A search word also matches inside a word: "sardine" finds "sardines".',
+  'prop.what': 'Props that can be followed through the script: name, icon and search words. In the script view a prop is picked with the button beside the arrows; every place where a search word appears is then marked \u2013 in the lines and in the stage directions \u2013 and the arrows at the top step from one to the next. A search word also matches inside a word: "sardine" finds "sardines". A word with a minus in front is left out: "bag, -handbag".',
   'prop.none': 'No props yet.',
   'prop.new': 'New prop',
   'prop.icon': 'Icon',

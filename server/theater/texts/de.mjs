@@ -33,7 +33,7 @@ export const de = {
   'nav.comments':   'Kommentare',
   'nav.props': 'Requisiten',
   'prop.title': 'Requisiten',
-  'prop.what': 'Requisiten, die man im Skript verfolgen kann: Name, Symbol und Suchw\u00f6rter. In der Skript-Ansicht w\u00e4hlt man eine Requisite \u00fcber den Knopf neben den Pfeilen; dann ist jede Stelle markiert, an der ein Suchwort vorkommt \u2013 im Text wie in den Regieanweisungen \u2013, und die Pfeile oben springen von Stelle zu Stelle. Ein Suchwort passt auch mitten im Wort: \u201eSardine\u201c findet \u201eSardinen\u201c.',
+  'prop.what': 'Requisiten, die man im Skript verfolgen kann: Name, Symbol und Suchw\u00f6rter. In der Skript-Ansicht w\u00e4hlt man eine Requisite \u00fcber den Knopf neben den Pfeilen; dann ist jede Stelle markiert, an der ein Suchwort vorkommt \u2013 im Text wie in den Regieanweisungen \u2013, und die Pfeile oben springen von Stelle zu Stelle. Ein Suchwort passt auch mitten im Wort: \u201eSardine\u201c findet \u201eSardinen\u201c. Ein Wort mit Minus davor wird ausgelassen: \u201eTasche, -Taschentuch\u201c.',
   'prop.none': 'Noch keine Requisiten angelegt.',
   'prop.new': 'Neue Requisite',
   'prop.icon': 'Symbol',

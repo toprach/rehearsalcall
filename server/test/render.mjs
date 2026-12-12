@@ -391,7 +391,9 @@ for (const { code } of LANGUAGES) {
   const ok = html.includes('2 Stellen') && html.includes('value="aendern"') && html.includes('value="neu"') &&
     doc.includes('"props":[{"id":"r1"') && doc.includes('kmt-props') &&
     made.name === 'Whisky' && made.wort === 'Whisky, Flasche' && termsOf(made).join('|') === 'whisky|flasche' &&
-    propFrom({ name: '  ' }) === null && placesOf({ leseabfolge: [{ text: 'a' }] }, { name: '' }) === 0;
+    propFrom({ name: '  ' }) === null &&
+    placesOf({ leseabfolge: [{ text: 'Die Tasche.' }, { text: 'Ein Taschentuch.' }, { text: 'Taschentuch und Tasche' }] },
+             { name: 'Tasche', wort: 'Tasche, -Taschentuch' }) === 2 && placesOf({ leseabfolge: [{ text: 'a' }] }, { name: '' }) === 0;
   console.log((ok ? '  ok    ' : '  FAIL  ') + 'props: director page, words, document data');
   if (!ok) failures++;
 }

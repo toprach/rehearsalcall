@@ -4149,7 +4149,13 @@ function docExtras(token, doc, me, comments, canSeeAll, people = [], learn = { k
           parent.removeChild(m); parent.normalize();
         });
       };
-      var mark = function (terms) {
+      // the stretches of a text that a word left out covers
+      var blocked = function (low, except) {
+        var out = [];
+        (except || []).forEach(function (w) { for (var k = low.indexOf(w); k >= 0; k = low.indexOf(w, k + 1)) out.push([k, k + w.length]); });
+        return out;
+      };
+      var mark = function (terms, except) {
         var walker = document.createTreeWalker(main, NodeFilter.SHOW_TEXT, { acceptNode: function (n) {
           var el = n.parentNode;
           if (!el || el.closest('script, style, .kmt-badge, .kmt-check-ui, .kmt-veil-ph, .kmt-haken, .kmt-bar')) return NodeFilter.FILTER_REJECT;
@@ -4160,13 +4166,15 @@ function docExtras(token, doc, me, comments, canSeeAll, people = [], learn = { k
         while ((n = walker.nextNode())) nodes.push(n);
         nodes.forEach(function (tn) {
           var text = tn.nodeValue, low = text.toLowerCase(), frag = document.createDocumentFragment(), i = 0;
+          var off = blocked(low, except), from = 0;
           for (;;) {
             var at = -1, len = 0;
-            terms.forEach(function (w) { var k = low.indexOf(w, i); if (k >= 0 && (at < 0 || k < at || (k === at && w.length > len))) { at = k; len = w.length; } });
+            terms.forEach(function (w) { var k = low.indexOf(w, from); if (k >= 0 && (at < 0 || k < at || (k === at && w.length > len))) { at = k; len = w.length; } });
             if (at < 0) break;
+            if (off.some(function (r) { return at < r[1] && at + len > r[0]; })) { from = at + 1; continue; }
             if (at > i) frag.appendChild(document.createTextNode(text.slice(i, at)));
             var m = document.createElement('mark'); m.className = 'kmt-prop'; m.textContent = text.slice(at, at + len);
-            frag.appendChild(m); i = at + len;
+            frag.appendChild(m); i = from = at + len;
           }
           if (i < text.length) frag.appendChild(document.createTextNode(text.slice(i)));
           tn.parentNode.replaceChild(frag, tn);
@@ -4177,6 +4185,7 @@ function docExtras(token, doc, me, comments, canSeeAll, people = [], learn = { k
         return [].filter.call(main.querySelectorAll('p, li, td'), function (el) {
           if (el.querySelector('p')) return false;
           var low = el.textContent.toLowerCase();
+          (prop.except || []).forEach(function (w) { low = low.split(w).join(' '); });
           return prop.terms.some(function (w) { return low.indexOf(w) >= 0; });
         }).length;
       };
@@ -4196,7 +4205,7 @@ function docExtras(token, doc, me, comments, canSeeAll, people = [], learn = { k
       var apply = function () {
         unmark();
         if (!current) { top.hidden = true; placeTop(); return; }
-        mark(current.terms);
+        mark(current.terms, current.except);
         top.querySelector('#kmt-prop-ic').textContent = current.icon || '•';
         top.querySelector('#kmt-prop-nm').textContent = current.name;
         top.hidden = false; placeTop();
@@ -4214,7 +4223,7 @@ function docExtras(token, doc, me, comments, canSeeAll, people = [], learn = { k
       bar.querySelector('#kmt-props').onclick = function () {
         var counts = {}; unmark();
         D.props.forEach(function (x) { counts[x.id] = places(x); });
-        if (current) mark(current.terms);
+        if (current) mark(current.terms, current.except);
         listEl.innerHTML = D.props.map(function (x) {
           return '<div class="who-row' + (current && current.id === x.id ? ' on' : '') + '" data-prop="' + esc(x.id) + '" role="button" tabindex="0">' +
             '<span class="pic">' + esc(x.icon || '•') + '</span><span class="nm">' + esc(x.name) + '</span>' +
