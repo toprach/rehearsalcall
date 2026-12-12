@@ -166,6 +166,11 @@ export const STYLE = uprightMedia(`
   table.diff tr.gap td { border:0; height:.8rem; background:transparent }
   @media print { .head, .foot, .notice { display:none } .frame { padding:0 } }
   form.inline { display:flex; gap:.3rem; margin:0; align-items:center }
+  form.inline.block { display:block }
+  .box.prop .prop-head { display:flex; align-items:center; gap:.6rem; margin-bottom:.4rem }
+  .box.prop .prop-big { font-size:1.6rem; line-height:1 }
+  .prop-row .prop-ic { flex:0 0 5rem } .prop-row .prop-ic input { text-align:center; font-size:1.3rem }
+  .prop-icons { display:flex; flex-wrap:wrap; gap:.2rem; margin:.4rem 0 .6rem } .prop-icons button { font-size:1.15rem; padding:.1rem .35rem }
   form.inline input[type=text] { padding:.3rem .45rem; font-size:.9rem }
   form.placefield { margin-top:.4rem; max-width:22rem }
   button.mini, .btn.mini { margin:0; padding:.3rem .7rem; font-size:.82rem }

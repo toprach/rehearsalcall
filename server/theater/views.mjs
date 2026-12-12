@@ -8,6 +8,7 @@
    language. The call in the router stays as it was.
    --------------------------------------------------------------------- */
 
+import { placesOf } from './props.mjs';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import path from 'node:path';
@@ -851,7 +852,7 @@ const navDirector = (p) => {
   return `<nav class="subnav" aria-label="${h(t('navm.tab_direct'))}">
   ${grp(a('/theater/projekt', 'nav.overview'), a('/theater/leute', 'nav.company'))}
   ${grp(a('/theater/skript', 'nav.script'), p?.demo ? '' : p?.skript_quelle?.url ? scriptRefresh() : scriptUpload(), a('/theater/besetzung', 'nav.casting'))}
-  ${grp(...(ctx.member ? [a('/theater/mit/zeiten', 'nav.dates')] : []), a('/theater/kommentare', 'nav.comments'))}
+  ${grp(...(ctx.member ? [a('/theater/mit/zeiten', 'nav.dates')] : []), a('/theater/kommentare', 'nav.comments'), a('/theater/requisiten', 'nav.props'))}
   ${grp(a('/theater/drucken', 'nav.print'), a('/theater/hoerbuch', 'nav.audiobook'))}
   ${(p?.personen || []).length ? `<form method="post" action="/theater/als" class="whopick">
     <select name="person" onchange="this.form.submit()" autocomplete="off" aria-label="${h(t('nav.calendar_for'))}">
@@ -1592,7 +1593,7 @@ const navMember = (project, person) => {
    goes. On a desk the links in the head do the same, and the bar is
    hidden. The current page is marked. */
 const DIRECTING = ['/theater/projekt', '/theater/leute', '/theater/skript', '/theater/besetzung', '/theater/plan',
-  '/theater/termine', '/theater/kommentare', '/theater/drucken', '/theater/hoerbuch', '/theater/fassungen', '/theater/text'];
+  '/theater/termine', '/theater/kommentare', '/theater/drucken', '/theater/hoerbuch', '/theater/fassungen', '/theater/text', '/theater/requisiten'];
 const barOf = (items) => `<nav class="tabbar">${items.map(([href, label, ico, aria, on]) =>
   `<a href="${href}"${on ?? (pfad === href || pfad.startsWith(href.split('?')[0])) ? ' class="on"' : ''}${
     aria ? ` aria-label="${h(aria)}" title="${h(aria)}"` : ''}>
@@ -3197,9 +3198,9 @@ function adminPage(projects, m, fresh, entry) {
    click, and - in the rehearsal plan - a way to jump between the
    scenes of a rehearsal. Nothing of it prints.
    --------------------------------------------------------------------- */
-function docExtras(token, doc, me, comments, canSeeAll, people = [], learn = { keys: {}, steps: {}, kann: {} }) {
+function docExtras(token, doc, me, comments, canSeeAll, people = [], learn = { keys: {}, steps: {}, kann: {} }, props = []) {
   const data = {
-    token, doc, all: !!canSeeAll,
+    token, doc, all: !!canSeeAll, props,
     me: me ? { b: me.b, name: me.name || me.b } : null,
     // the start button: a member's own start, the director's project, else the entry
     home: me ? '/theater/mit' : canSeeAll ? '/theater/projekt' : '/theater',
@@ -3228,6 +3229,9 @@ function docExtras(token, doc, me, comments, canSeeAll, people = [], learn = { k
       adhoc_end: t('kd.adhoc_end'), adhoc_chosen: t('kd.adhoc_chosen'), adhoc_speeches: t('kd.adhoc_speeches'),
       adhoc_none: t('kd.adhoc_none'), jump_who: t('kd.jump_who'),
       first_mine: t('kd.first_mine'), last_mine: t('kd.last_mine'),
+      props: t('prop.bar'), props_pick: t('prop.pick'), prop_prev: t('prop.prev'), prop_next: t('prop.next'),
+      prop_end: t('prop.end'), prop_first: t('prop.first'), prop_last: t('prop.last'), prop_places: t('prop.places'),
+      prop_none: t('prop.none_here'),
     },
   };
   const json = JSON.stringify(data).replace(/</g, '\\u003c');
@@ -3404,6 +3408,21 @@ function docExtras(token, doc, me, comments, canSeeAll, people = [], learn = { k
     main.plan .szkopf .lin { width:34vw } main.plan .szkopf .lin.kurz { width:16vw }
     .kmt-box { font-size:16px }
   }
+  /* props: the marks, and the strip at the top while one is followed */
+  mark.kmt-prop { background:#cfe8ff; color:inherit; border-radius:2px; padding:0 .08em; box-shadow:0 0 0 1px #7fb3e0 }
+  .kmt-propbar { position:fixed; left:0; right:0; top:0; z-index:44; display:flex; align-items:center; gap:.5rem;
+    padding:.35rem .6rem; background:#eaf4fd; border-bottom:1px solid #7fb3e0;
+    font:15px/1.3 -apple-system,"Segoe UI",Roboto,Arial,sans-serif; color:#1c1a18 }
+  .kmt-propbar[hidden] { display:none }
+  .kmt-propbar .ic { font-size:1.5rem; line-height:1 }
+  .kmt-propbar .nm { flex:1 1 auto; min-width:0; font-weight:700; text-decoration:none; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+  .kmt-propbar button { flex:0 0 auto; min-width:3.2rem; min-height:2.5rem; font:inherit; font-size:1.1em; font-weight:600;
+    border:1px solid #7fb3e0; border-radius:.3rem; background:#fff; color:#1c1a18; cursor:pointer }
+  .kmt-propbar button.x { min-width:2.5rem; color:#6b655c }
+  .kmt-row #kmt-props svg { width:1.35rem; height:1.35rem; fill:none; stroke:currentColor; stroke-width:1.9;
+    stroke-linecap:round; stroke-linejoin:round; vertical-align:middle }
+  .kmt-sheet .who-row .pic { text-decoration:none; font-size:1.4rem; width:1.8rem; text-align:center }
+  @media print { .kmt-propbar { display:none !important } mark.kmt-prop { background:none; box-shadow:none } }
   @media print { .kmt-badge, .kmt-hint, .kmt-toast, .kmt-veil, .kmt-bar { display:none !important }
     body.kmt-has-bar { padding:0 } }
   </style>
@@ -3607,6 +3626,9 @@ function docExtras(token, doc, me, comments, canSeeAll, people = [], learn = { k
         '<span class="lbl2">' + esc(T.check) + '</span></button>' : '<span class="w10"></span>') +
       '<button type="button" class="w10" id="kmt-goto" title="' + esc(T.goto) + '" aria-label="' + esc(T.goto) + '">' +
         '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h8.5l3.5 3.5v13.5H6z"/><path d="M14.5 3.5V7H18"/><path d="M9 14h6M12.8 11.6 15.2 14l-2.4 2.4"/></svg></button>' +
+      // the props the director named: pick one, then follow it through the script
+      (D.props.length ? '<button type="button" class="w10" id="kmt-props" title="' + esc(T.props) + '" aria-label="' + esc(T.props) + '">' +
+        '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 8 12 3.8 20.5 8v8.2L12 20.5 3.5 16.2z"/><path d="M3.5 8 12 12.3 20.5 8M12 12.3v8.2"/></svg></button>' : '') +
       '<button type="button" class="w35" id="kmt-me-prev" title="' + esc(T.prev_mine) + '" aria-label="' + esc(T.prev_mine) + '">\u25c0</button>' +
       '<button type="button" class="w35" id="kmt-me-next" title="' + esc(T.next_mine) + '" aria-label="' + esc(T.next_mine) + '">\u25b6</button>' +
       '</div>' +
@@ -3618,7 +3640,9 @@ function docExtras(token, doc, me, comments, canSeeAll, people = [], learn = { k
       '<form id="kmt-goto-form" class="pair"><input type="text" id="kmt-goto-nr" inputmode="numeric" pattern="[0-9]*" ' +
       'autocomplete="off" aria-label="' + esc(T.goto) + '"><button type="submit" class="accent">' + esc(T.goto_go) + '</button></form>' +
       '<div class="small" id="kmt-goto-range"></div></div>' +
-      (mayAdhoc ? '<div class="kmt-sheet" id="kmt-sheet-adhoc" hidden></div>' : '');
+      (mayAdhoc ? '<div class="kmt-sheet" id="kmt-sheet-adhoc" hidden></div>' : '') +
+      (D.props.length ? '<div class="kmt-sheet" id="kmt-sheet-props" hidden><div class="head"><h3>' + esc(T.props_pick) + '</h3>' +
+        '<button type="button" data-close="1" aria-label="' + esc(T.close) + '">\u2715</button></div><div class="who-list" id="kmt-prop-list"></div></div>' : '');
     bar.innerHTML = inner;
     document.body.appendChild(bar); document.body.classList.add('kmt-has-bar');
     /* on a phone the bar sits at the bottom and may wrap to several rows:
@@ -4111,6 +4135,108 @@ function docExtras(token, doc, me, comments, canSeeAll, people = [], learn = { k
       if (r.top < 40) window.scrollBy(0, -(r.bottom + 8));
       say(T.goto_done.replace('{n}', hit.getAttribute('data-seite')));
     };
+    /* ---- props: the one picked is marked wherever its words appear,
+       in lines and directions; a strip at the top of the screen shows
+       it, steps back and forward through it and ends the mode. The
+       choice stays on the device. ---- */
+    if (D.props.length) (function () {
+      var PROP = 'kmt-prop', MARK = 'mark.kmt-prop', current = null;
+      var main = document.querySelector('main') || document.body;
+      var unmark = function () {
+        [].forEach.call(document.querySelectorAll(MARK), function (m) {
+          var parent = m.parentNode;
+          while (m.firstChild) parent.insertBefore(m.firstChild, m);
+          parent.removeChild(m); parent.normalize();
+        });
+      };
+      var mark = function (terms) {
+        var walker = document.createTreeWalker(main, NodeFilter.SHOW_TEXT, { acceptNode: function (n) {
+          var el = n.parentNode;
+          if (!el || el.closest('script, style, .kmt-badge, .kmt-check-ui, .kmt-veil-ph, .kmt-haken, .kmt-bar')) return NodeFilter.FILTER_REJECT;
+          var low = n.nodeValue.toLowerCase();
+          return terms.some(function (w) { return low.indexOf(w) >= 0; }) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+        } });
+        var nodes = [], n;
+        while ((n = walker.nextNode())) nodes.push(n);
+        nodes.forEach(function (tn) {
+          var text = tn.nodeValue, low = text.toLowerCase(), frag = document.createDocumentFragment(), i = 0;
+          for (;;) {
+            var at = -1, len = 0;
+            terms.forEach(function (w) { var k = low.indexOf(w, i); if (k >= 0 && (at < 0 || k < at || (k === at && w.length > len))) { at = k; len = w.length; } });
+            if (at < 0) break;
+            if (at > i) frag.appendChild(document.createTextNode(text.slice(i, at)));
+            var m = document.createElement('mark'); m.className = 'kmt-prop'; m.textContent = text.slice(at, at + len);
+            frag.appendChild(m); i = at + len;
+          }
+          if (i < text.length) frag.appendChild(document.createTextNode(text.slice(i)));
+          tn.parentNode.replaceChild(frag, tn);
+        });
+      };
+      // how many paragraphs name it, for the list
+      var places = function (prop) {
+        return [].filter.call(main.querySelectorAll('p, li, td'), function (el) {
+          if (el.querySelector('p')) return false;
+          var low = el.textContent.toLowerCase();
+          return prop.terms.some(function (w) { return low.indexOf(w) >= 0; });
+        }).length;
+      };
+      var top = document.createElement('div'); top.className = 'kmt-propbar'; top.hidden = true;
+      top.innerHTML = '<span class="ic" id="kmt-prop-ic"></span><span class="nm" id="kmt-prop-nm"></span>' +
+        '<button type="button" id="kmt-prop-prev" title="' + esc(T.prop_prev) + '" aria-label="' + esc(T.prop_prev) + '">◀</button>' +
+        '<button type="button" id="kmt-prop-next" title="' + esc(T.prop_next) + '" aria-label="' + esc(T.prop_next) + '">▶</button>' +
+        '<button type="button" class="x" id="kmt-prop-end" title="' + esc(T.prop_end) + '" aria-label="' + esc(T.prop_end) + '">✕</button>';
+      document.body.appendChild(top);
+      // on a desk the bar is at the top already: the strip goes below it
+      var placeTop = function () {
+        var desk = window.innerWidth > 700;
+        top.style.top = desk ? bar.offsetHeight + 'px' : '0px';
+        document.body.style.paddingTop = current ? ((desk ? bar.offsetHeight : 0) + top.offsetHeight + 8) + 'px' : '';
+      };
+      window.addEventListener('resize', placeTop);
+      var apply = function () {
+        unmark();
+        if (!current) { top.hidden = true; placeTop(); return; }
+        mark(current.terms);
+        top.querySelector('#kmt-prop-ic').textContent = current.icon || '•';
+        top.querySelector('#kmt-prop-nm').textContent = current.name;
+        top.hidden = false; placeTop();
+      };
+      var choose = function (prop, jump) {
+        current = prop;
+        try { if (prop) localStorage.setItem(PROP, prop.id); else localStorage.removeItem(PROP); } catch (e) {}
+        apply();
+        if (prop && jump && !step(1, MARK) && !step(-1, MARK)) say(T.prop_none);
+      };
+      // whoever's lines are remarked, the prop marks come back after
+      var plainRefresh = refresh;
+      refresh = function () { plainRefresh(); if (current) apply(); };
+      var sheetProps = bar.querySelector('#kmt-sheet-props'), listEl = bar.querySelector('#kmt-prop-list');
+      bar.querySelector('#kmt-props').onclick = function () {
+        var counts = {}; unmark();
+        D.props.forEach(function (x) { counts[x.id] = places(x); });
+        if (current) mark(current.terms);
+        listEl.innerHTML = D.props.map(function (x) {
+          return '<div class="who-row' + (current && current.id === x.id ? ' on' : '') + '" data-prop="' + esc(x.id) + '" role="button" tabindex="0">' +
+            '<span class="pic">' + esc(x.icon || '•') + '</span><span class="nm">' + esc(x.name) + '</span>' +
+            '<span class="n">' + esc(T.prop_places.replace('{n}', counts[x.id])) + '</span></div>';
+        }).join('');
+        openSheet(sheetProps);
+      };
+      listEl.addEventListener('click', function (e) {
+        var row = e.target.closest('[data-prop]'); if (!row) return;
+        var prop = D.props.filter(function (x) { return x.id === row.dataset.prop; })[0];
+        closeSheets(); choose(prop || null, true);
+      });
+      top.querySelector('#kmt-prop-prev').onclick = function () { if (!step(-1, MARK)) say(T.prop_first.replace('{name}', current.name)); };
+      top.querySelector('#kmt-prop-next').onclick = function () { if (!step(1, MARK)) say(T.prop_last.replace('{name}', current.name)); };
+      top.querySelector('#kmt-prop-end').onclick = function () {
+        [].forEach.call(document.querySelectorAll('.kmt-cur'), function (x) { x.classList.remove('kmt-cur'); });
+        choose(null);
+      };
+      var kept = null; try { kept = localStorage.getItem(PROP); } catch (e) {}
+      if (kept) choose(D.props.filter(function (x) { return x.id === kept; })[0] || null, false);
+    })();
+
     ends();
     var oldBadge = badge;
     badge = function (nr) { oldBadge(nr); count(); };
@@ -4159,6 +4285,43 @@ function commentsPage(p, m) {
     ${rest.length ? rest.map(item).join('') : `<p class="small muted">${t('cmt.none')}</p>`}` });
 }
 
+/* ---------- props: what the document view can follow ---------- */
+const PROP_ICONS = ['\u{1F41F}', '\u{1F943}', '\u{1F4E6}', '\u{1F45C}', '\u{1F37E}', '\u{1F377}', '☎️', '\u{1F4F0}',
+  '\u{1F511}', '\u{1F339}', '\u{1F56F}️', '☂️', '\u{1F3A9}', '\u{1F4BC}', '\u{1F9FA}', '\u{1F4C4}'];
+function propsPage(p, m) {
+  const list = p.requisiten || [];
+  const icons = (target) => `<span class="prop-icons">${PROP_ICONS.map(i =>
+    `<button type="button" class="quiet mini" onclick="this.closest('form').querySelector('[name=icon]').value='${i}'">${i}</button>`).join('')}</span>`;
+  const fields = (x, id) => `
+      <div class="row prop-row">
+        <div class="prop-ic"><label for="icon-${id}">${t('prop.icon')}</label>
+          <input type="text" id="icon-${id}" name="icon" value="${h(x?.icon || '')}" maxlength="12" autocomplete="off"></div>
+        <div><label for="name-${id}">${t('prop.name')}</label>
+          <input type="text" id="name-${id}" name="name" value="${h(x?.name || '')}" maxlength="60" required></div>
+        <div><label for="wort-${id}">${t('prop.words')}</label>
+          <input type="text" id="wort-${id}" name="wort" value="${h(x?.wort || '')}" maxlength="200" placeholder="${h(t('prop.words_ph'))}"></div>
+      </div>${icons()}`;
+  const item = (x) => {
+    const n = p.skript ? placesOf(p.skript, x) : null;
+    return `<div class="box prop">
+      <div class="prop-head"><span class="prop-big">${h(x.icon || '•')}</span><b>${h(x.name)}</b>${
+        n == null ? '' : `<span class="small muted">${t('prop.places', { n })}</span>`}</div>
+      ${actionForm('/theater/requisiten', 'aendern', { id: x.id }, fields(x, x.id) +
+        `<button type="submit" class="mini">${h(t('common.save'))}</button>`, { cssClass: 'block' })}
+      ${actionForm('/theater/requisiten', 'loeschen', { id: x.id },
+        `<button type="submit" class="quiet mini">${h(t('prop.delete'))}</button>`, { confirm: t('prop.delete_confirm', { name: x.name }) })}
+    </div>`;
+  };
+  return page({ title: t('prop.title'), nav: navDirector(p), body: `
+    <p class="eyebrow">${h(p.titel)}</p><h1>${t('prop.title')}</h1>
+    ${notice(m)}
+    <p class="muted">${t('prop.what')}</p>
+    ${list.map(item).join('') || `<p class="small muted">${t('prop.none')}</p>`}
+    <h2>${t('prop.new')}</h2>
+    <div class="box">${actionForm('/theater/requisiten', 'neu', {}, fields(null, 'neu') +
+      `<button type="submit">${h(t('prop.add'))}</button>`, { cssClass: 'block' })}</div>` });
+}
+
 /* ---------- a member's own comments, with the director's answers ---------- */
 function myCommentsPage(project, person, m) {
   const mine = [...(project.kommentare || [])].filter(c => c.wer === person.b)
@@ -4193,7 +4356,7 @@ const errorPage = (titelSchluessel, textSchluessel, werte) => page({
   return { backBar, switchPage, castPage, printPage, docsPage, errorPage, audiobookPage,
            myTimesPage, companyPage, myDatesPage, memberPage, pickNamePage,
            passagesPage, projectPage, uploadPage, entryPage, datesPage, aboutPage,
-           adminLoginPage, adminPage, versionPage, docExtras, commentsPage, myCommentsPage, bookPage,
+           adminLoginPage, adminPage, versionPage, docExtras, commentsPage, propsPage, myCommentsPage, bookPage,
            settingsPage, playPage, offlinePage, rehearsalMessage, freeLabel,
            noticeText: (m) => !m ? '' : m.key ? t(m.key, m.values) : h(m.text) };
 }

@@ -544,6 +544,20 @@ for (const b of cast) {
   check('and marks it answered', good(d), say(d));
   d = await post('/theater/kommentare', { action: 'antwort', id: 'nope', text: 'x' });
   check('an unknown comment is refused', errorNotice(d), say(d));
+  // A prop to follow through the script: added, counted, changed, handed to the document.
+  d = await post('/theater/requisiten', { action: 'neu', icon: '\u{1F9F1}', name: 'Wall <x>', wort: 'wall' });
+  check('the director adds a prop', good(d) && /Wall &lt;x&gt;/.test(d.text) && /\d+ (places|Stellen)/.test(d.text), say(d));
+  clean('props page', d);
+  const propId = (/name="id" value="([a-f0-9]+)"/.exec(d.text) || [])[1];
+  d = await post('/theater/requisiten', { action: 'aendern', id: propId, icon: '\u{1F9F1}', name: 'Wall', wort: 'wall, chink' });
+  check('and changes its words', good(d) && /value="wall, chink"/.test(d.text), say(d));
+  d = await post('/theater/requisiten', { action: 'neu', name: ' ' });
+  check('a prop without a name is refused', errorNotice(d), say(d));
+  const withProp = await call('GET', printBase + '/gesamt');
+  check('the script view offers the prop', /"props":\[\{"id":"[a-f0-9]+","icon":"[^"]+","name":"Wall","terms":\["wall","chink"\]/.test(withProp.text) &&
+        /kmt-props/.test(withProp.text));
+  d = await post('/theater/requisiten', { action: 'loeschen', id: propId });
+  check('and deletes it', good(d) && !/value="wall, chink"/.test(d.text), say(d));
   // The member sees the answer.
   cookies = '';
   await call('GET', printBase + '/mit/' + encodeURIComponent(b) + '?goto=zeiten');

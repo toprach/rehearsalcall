@@ -30,6 +30,7 @@ import { readScript, readMarkdown, speechesOf, buildStructure, buildCast,
 import { compareSpeeches, realignPlan, rehearsalsByCue } from './versions.mjs';
 import { partBook, wordsOf, wholePlay } from './book.mjs';
 import * as Learn from './learn.mjs';
+import * as Props from './props.mjs';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import nodePath from 'node:path';
@@ -723,7 +724,7 @@ function docExtrasFor(A, project, token, doc, me, ctx) {
       learn.kann[x.b] = { ...(project.kann?.[x.id] || {}) };
     }
   }
-  return A.docExtras(token || '', doc, me, visible, mayAll, people, learn);
+  return A.docExtras(token || '', doc, me, visible, mayAll, people, learn, Props.forView(project));
 }
 const t_ = (code, key) => language(code).t(key);
 
@@ -2203,6 +2204,30 @@ export async function handle(request, response, path) {
   }
 
   if (first === 'drucken') return html(response, A.printPage(project, null));
+
+  /* --- props followed through the script: name, icon, search words --- */
+  if (first === 'requisiten') {
+    if (!post) return html(response, A.propsPage(project, null));
+    const { fields } = await readForm(request);
+    const list = project.requisiten || [];
+    const at = list.findIndex(x => x.id === String(fields.id || ''));
+    let m;
+    if (fields.action === 'neu') {
+      const prop = list.length >= Props.MAX_PROPS ? null : Props.propFrom(fields);
+      if (!prop) m = { kind: 'error', key: 'prop.r_no_name' };
+      else { project.requisiten = [...list, prop]; m = { kind: 'good', key: 'prop.r_added', values: { name: h(prop.name) } }; }
+    } else if (at < 0) m = { kind: 'error', key: 'prop.r_gone' };
+    else if (fields.action === 'aendern') {
+      const prop = Props.propFrom(fields, list[at].id);
+      if (!prop) m = { kind: 'error', key: 'prop.r_no_name' };
+      else { list[at] = prop; project.requisiten = list; m = { kind: 'good', key: 'prop.r_saved', values: { name: h(prop.name) } }; }
+    } else if (fields.action === 'loeschen') {
+      m = { kind: 'good', key: 'prop.r_deleted', values: { name: h(list[at].name) } };
+      project.requisiten = list.filter((_, i) => i !== at);
+    } else m = { kind: 'error', key: 'r.unknown_action' };
+    if (m.kind === 'good') await S.write(project);
+    return html(response, A.propsPage(project, m));
+  }
 
   /* --- the comments: questions first, then everything --- */
   if (first === 'kommentare') {

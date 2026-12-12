@@ -197,12 +197,17 @@ for (const { code } of LANGUAGES) {
         frage: true, antwort: { text: 'Left.', wer: 'Regie', datum: '2026-09-03T10:00:00Z' }, erledigt: true },
     ] }, { kind: 'good', key: 'r.answer_saved' }),
     commentsEmpty: () => A.commentsPage(project, null),
+    propsPage: () => A.propsPage({ ...project, requisiten: [{ id: 'r1', icon: '\u{1F41F}', name: 'Sardine <x>', wort: 'Sardine, Fisch' }],
+      skript: { leseabfolge: [{ text: 'Die Sardinen stehen.' }, { text: '(Er nimmt die SARDINE.)' }, { text: 'Nichts.' }] } },
+      { kind: 'good', key: 'prop.r_added', values: { name: 'Sardine' } }),
+    propsEmpty: () => A.propsPage(project, null),
     myCommentsPage: () => A.myCommentsPage({ ...project, kommentare: [
       { id: 'c1', nr: 12, dokument: 'probenplan', auszug: 'x', text: 'y', wer: 'OBERON', datum: '2026-09-01T10:00:00Z',
         frage: true, antwort: { text: 'Left.', wer: 'Regie', datum: '2026-09-03T10:00:00Z' }, erledigt: true } ] }, person, null),
     docExtras: () => '<html>' + A.docExtras('tok', 'probenplan', person, [
       { id: 'c1', nr: 12, text: 'a <b>', wer: 'OBERON', name: 'O.', datum: '2026-09-01T10:00:00Z', frage: true, antwort: null, erledigt: false }], true,
-      [{ b: 'OBERON', name: 'O. <x>' }], { keys: { OBERON: { 3: 'k1.a' } }, steps: { OBERON: { 'k1.a': 2 } } }) + '</html>',
+      [{ b: 'OBERON', name: 'O. <x>' }], { keys: { OBERON: { 3: 'k1.a' } }, steps: { OBERON: { 'k1.a': 2 } } },
+      [{ id: 'r1', icon: '\u{1F41F}', name: 'Sardine </script>', terms: ['sardine'] }]) + '</html>',
     bookPage: () => A.bookPage(project, person, [
       { i: 1, nr: 3, act: 'ACT I', chapter: 'SCENE I', cue: { who: 'PUCK', text: 'How now, spirit!', nr: 2 },
         before: ['Enter OBERON.'], lines: [{ who: 'OBERON', text: 'Ill met by moonlight, <proud> Titania.' },
@@ -373,6 +378,21 @@ for (const { code } of LANGUAGES) {
   steps.push(p.verlauf[0].ensemble === true && p.verlauf[0].antworten.B === 'nein');
   const ok = steps.every(Boolean);
   console.log((ok ? '  ok    ' : '  FAIL  ') + 'ensemble rehearsal: everybody in, I cannot, old answers, history' + (ok ? '' : ' ' + JSON.stringify(steps)));
+  if (!ok) failures++;
+}
+// props: counted on the director's page, handed to the document view
+{
+  const { placesOf, propFrom, termsOf } = await import('../theater/props.mjs');
+  const A = views('de', '/theater/requisiten', { directorProject: project.id });
+  const html = A.propsPage({ ...project, requisiten: [{ id: 'r1', icon: 'x', name: 'Sardine', wort: '' }],
+    skript: { leseabfolge: [{ text: 'Die Sardinen.' }, { text: '(SARDINE ab)' }, { text: 'nichts' }] } }, null);
+  const doc = A.docExtras('tok', 'gesamt', null, [], false, [], undefined, [{ id: 'r1', icon: 'x', name: 'Tasche', terms: ['tasche'] }]);
+  const made = propFrom({ name: ' Whisky ', icon: '\u{1F943}', wort: 'Whisky, Flasche,, ' });
+  const ok = html.includes('2 Stellen') && html.includes('value="aendern"') && html.includes('value="neu"') &&
+    doc.includes('"props":[{"id":"r1"') && doc.includes('kmt-props') &&
+    made.name === 'Whisky' && made.wort === 'Whisky, Flasche' && termsOf(made).join('|') === 'whisky|flasche' &&
+    propFrom({ name: '  ' }) === null && placesOf({ leseabfolge: [{ text: 'a' }] }, { name: '' }) === 0;
+  console.log((ok ? '  ok    ' : '  FAIL  ') + 'props: director page, words, document data');
   if (!ok) failures++;
 }
 console.log('  version ' + (ABOUT.version || '(none)'));
