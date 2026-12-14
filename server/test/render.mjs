@@ -17,7 +17,7 @@ import { uprightMedia } from '../theater/upright.mjs';
 import { origin } from '../theater/throttle.mjs';
 import { parseShows } from '../theater/shows.mjs';
 import { feedFor } from '../theater/ics.mjs';
-import { cancelFree, ensembleEntry, ensembleFill, answerEnsemble, ensembleCount, archivePast, oneDatePerDay } from '../theater/dates.mjs';
+import { cancelFree, ensembleEntry, ensembleFill, answerEnsemble, ensembleCount, archivePast, oneDatePerDay, dayView } from '../theater/dates.mjs';
 
 const project = {
   id: 'abcd1234', titel: 'Test <Play>',
@@ -395,6 +395,24 @@ for (const { code } of LANGUAGES) {
     placesOf({ leseabfolge: [{ text: 'Die Tasche.' }, { text: 'Ein Taschentuch.' }, { text: 'Taschentuch und Tasche' }] },
              { name: 'Tasche', wort: 'Tasche, -Taschentuch' }) === 2 && placesOf({ leseabfolge: [{ text: 'a' }] }, { name: '' }) === 0;
   console.log((ok ? '  ok    ' : '  FAIL  ') + 'props: director page, words, document data');
+  if (!ok) failures++;
+}
+// a day the director struck shows nobody's availability - not the others', not my own
+{
+  const struck = { ...project, termine: [], verlauf: [], einstellungen: { ...(project.einstellungen || {}), gesperrt: ['2026-10-01', '2026-10-02'] },
+    verfuegbar: { p1: { tage: { '2026-10-01': { von: '19:00', bis: '22:00' }, '2026-10-02': { nein: true }, '2026-10-03': { von: '18:00', bis: '21:00' } } },
+                  p2: { tage: { '2026-10-01': { von: '18:00', bis: '22:00' }, '2026-10-03': { von: '18:00', bis: '22:00' } } } } };
+  const days = ['2026-10-01', '2026-10-02', '2026-10-03'].map(iso => { const d = new Date(iso + 'T00:00:00');
+    return { iso, day: d.getDate(), month: d.getMonth(), year: d.getFullYear(), weekday: d.getDay() }; });
+  const v = dayView(struck, struck.personen[0], days);
+  const A = views('de', '/theater/mit/zeiten', {});
+  const html = A.myTimesPage(struck, struck.personen[0], null, days, v);
+  const cellOf = iso => (html.match(new RegExp('<td class="([^"]*)" data-iso="' + iso + '"[\\s\\S]*?</td>')) || [])[0] || '';
+  const c1 = cellOf('2026-10-01'), c3 = cellOf('2026-10-03');
+  const ok = Object.keys(v['2026-10-01'].windows).length === 0 && v['2026-10-02'].nein.length === 0 && v['2026-10-01'].blocked &&
+    Object.keys(v['2026-10-03'].windows).length === 2 && /class="[^"]*blocked/.test(c1) && !/(^| )(others|me)( |$)/.test((c1.match(/^<td class="([^"]*)"/) || [])[1] || 'others') &&
+    !/class="who"/.test(c1) && !c1.includes('19:00–22:00') && /class="[^"]*others/.test(c3) && c3.includes('18:00–21:00');
+  console.log((ok ? '  ok    ' : '  FAIL  ') + 'struck day: no availability shown, neither the others\' nor mine');
   if (!ok) failures++;
 }
 console.log('  version ' + (ABOUT.version || '(none)'));

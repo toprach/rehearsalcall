@@ -470,8 +470,10 @@ export function dayView(project, person, days) {
   for (const t of days) {
     const d = asDate(t.iso);
     if (!d) continue;
+    // a day the director struck shows nobody's availability: no names, no frame, no count
+    const struck = blocked.has(t.iso);
     const windows = {};
-    for (const x of people) {
+    for (const x of struck ? [] : people) {
       if (directors.includes(x.b)) continue;
       const w = windowOn(project.verfuegbar?.[x.id], d);
       if (w) windows[x.b] = [w.from, w.to];
@@ -506,9 +508,9 @@ export function dayView(project, person, days) {
       };
     }
     // who said they cannot that day - the rest without a window gave nothing
-    const nein = people.filter(x => !directors.includes(x.b) && project.verfuegbar?.[x.id]?.tage?.[t.iso]?.nein).map(x => x.b);
+    const nein = struck ? [] : people.filter(x => !directors.includes(x.b) && project.verfuegbar?.[x.id]?.tage?.[t.iso]?.nein).map(x => x.b);
     const show = shows.get(t.iso);
-    out[t.iso] = { past: t.iso < today, outside: !!t.outside, blocked: blocked.has(t.iso), windows, nein, date,
+    out[t.iso] = { past: t.iso < today, outside: !!t.outside, blocked: struck, windows, nein, date,
                    ...(show ? { show: { von: show.von, notiz: show.notiz || '' } } : {}) };
   }
   return out;

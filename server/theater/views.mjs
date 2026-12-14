@@ -2493,7 +2493,9 @@ function myTimesPage(project, person, m, days, views, ics = '', opt = {}) {
     else if (vw.blocked) cls.push('blocked');
     else if (e?.nein) cls.push('nein');
     else if (others.length) cls.push('others');
-    if (!date && e?.von) cls.push('me');
+    // on a struck day my own time does not show either
+    const mineShown = !date && !vw.blocked && e?.von;
+    if (mineShown) cls.push('me');
     // a performance, read from the company's page: for everybody
     const show = vw.show;
     if (show) cls.push('auff');
@@ -2511,7 +2513,7 @@ function myTimesPage(project, person, m, days, views, ics = '', opt = {}) {
       <span class="num">${tg.day}</span>
       ${show ? `<span class="auffz"><span class="fl">${t('show.title')} </span>${h(show.von)}</span>` : ''}
       ${date ? `<span class="fix"><span class="fl">${t('kd.rehearsal')} </span>${h(date.von)}</span>` : who}
-      <span class="time">${!date && e?.von ? h(e.von + '–' + e.bis) : ''}</span>
+      <span class="time">${mineShown ? h(e.von + '–' + e.bis) : ''}</span>
       ${editable ? `<input type="hidden" name="t_${tg.iso}" value="${e?.von ? '1' : ''}">
       <input type="hidden" name="n_${tg.iso}" value="${e?.nein ? '1' : ''}">
       <input type="hidden" name="v_${tg.iso}" value="${h(e?.von || '')}">
@@ -2705,7 +2707,7 @@ function myTimesPage(project, person, m, days, views, ics = '', opt = {}) {
       function speichere() {
         stand.textContent = W.saving;
         var body = new URLSearchParams(new FormData(formular)).toString();
-        fetch(formular.action, { method: 'POST', credentials: 'same-origin',
+        return fetch(formular.action, { method: 'POST', credentials: 'same-origin',
           headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: body })
           .then(function (r) {
             stand.textContent = r.ok ? W.saved.replace('#', new Date().toLocaleTimeString(place, { hour: '2-digit', minute: '2-digit' })) : W.save_failed;
@@ -3049,7 +3051,9 @@ function myTimesPage(project, person, m, days, views, ics = '', opt = {}) {
         if (regie && gI) document.getElementById('sperrt').onclick = function () {
           gI.value = blocked ? '' : '1';
           td.classList.toggle('blocked', !blocked);
-          schleier.hidden = true; speichere();
+          // struck: nobody's availability shows any more; lifted: it comes back - so the day is drawn anew
+          if (!blocked) { td.classList.remove('others', 'me', 'allfree'); var wh = td.querySelector('.who'); if (wh) wh.remove(); }
+          schleier.hidden = true; speichere().then(function () { back(iso); });
         };
         document.getElementById('jat').onclick = function () {
           var a = document.getElementById('tv').value, b = document.getElementById('tb').value;
