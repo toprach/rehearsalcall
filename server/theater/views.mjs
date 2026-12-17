@@ -18,7 +18,9 @@ import { summary as summaryOf } from './learn.mjs';
 import { STYLE } from './style.mjs';
 import { actsOf } from './acts.mjs';
 import { UPRIGHT_SCRIPT } from './upright.mjs';
-import { substitutesOf, historyOf, isoDate, freeNames, freeDetail, freeChoices, isEnsemble, ensembleCount } from './dates.mjs';
+import { substitutesOf, historyOf, isoDate, freeNames, freeDetail, freeChoices, isEnsemble, ensembleCount,
+         VENUE_KINDS, onlyInformed } from './dates.mjs';
+import { writeList } from './venue.mjs';
 
 export const h = s => String(s ?? '').replace(/[&<>"']/g, c =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -937,7 +939,7 @@ function docsPage(project, base, opt = {}) {
 function projectPage(p, m) {
   const acts = actsOf(p.skript);
   // The director needs no entries: they count as free except on struck days.
-  const cast = (p.personen || []).filter(x => !x.regie);
+  const cast = (p.personen || []).filter(x => !x.regie && !x.nur_info);
   const withEntry = cast.filter(x => {
     const v = p.verfuegbar?.[x.id];
     return v && (Object.keys(v.tage || {}).length || (v.wochentage || []).length);
@@ -1031,6 +1033,16 @@ function projectPage(p, m) {
         const d = new Date(x.iso + 'T00:00:00Z');
         return h(L.weekday(d.getUTCDay(), 'short') + ' ' + L.date(d, { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' }) + ' ' + x.von + (x.notiz ? ' (' + x.notiz + ')' : ''));
       }).join(' \u00b7 ') : ''}</p>` : ''}
+
+    <h2 id="haus">${t('venue.heading')}</h2>
+    <p class="small muted">${t('venue.what')}</p>
+    <form method="post" action="/theater/projekt#haus">
+      <input type="hidden" name="action" value="theatertermine">
+      ${VENUE_KINDS.map(art => `<label for="haus-${art}">${t('venue.' + art)}</label>
+      <textarea id="haus-${art}" name="${art}" rows="${Math.min(14, 3 + (p.theatertermine || []).filter(x => x?.art === art).length)}"
+        maxlength="20000" placeholder="${h(t('venue.example_' + art))}">${h(writeList(p, art, n => L.weekday(n, 'short'), t('venue.from_word')))}</textarea>`).join('')}
+      <button type="submit" class="quiet mini">${h(t('common.save'))}</button>
+    </form>
 
     <h2>${t('proj.place')}</h2>
     <p class="small muted">${t('proj.place_what')}</p>
@@ -1496,14 +1508,17 @@ function companyPage(p, m, base) {
           x.regie ? ' checked' : ''}> ${h(t('comp.director'))}</label>
         <label class="inline"><input type="checkbox" name="assistenz" value="1"${
           x.assistenz ? ' checked' : ''}> ${h(t('comp.assistant'))}</label>
+        <label class="inline" title="${h(t('comp.info_what'))}"><input type="checkbox" name="nur_info" value="1"${
+          x.nur_info ? ' checked' : ''}> ${h(t('comp.info'))}</label>
         </span>
         <button class="quiet mini" type="submit">${h(t('common.save'))}</button>`, { cssClass: 'person' })}
-        ${(x.regie || x.assistenz) && x.token ? `<details class="small personal">
+        ${(x.regie || x.assistenz || x.nur_info) && x.token ? `<details class="small personal">
           <summary>${h(t('comp.show_link'))}</summary>
           ${t('comp.personal_link', { who: h(x.name || x.b) })}
           ${copyLink((base || '') + '/theater/ich/' + x.token)}</details>` : ''}</td>
       <td class="small">${x.regie
         ? `<span class="muted">${t('comp.director_always')}</span>`
+        : x.nur_info ? `<span class="muted">${t('comp.info_state')}</span>`
         : evenings
         ? `<span style="color:var(--good)">${t('comp.evenings', { n: evenings })}</span>`
         : (wochentags
@@ -1783,19 +1798,32 @@ function memberPage(project, person, m, realSelf, opt = {}) {
       </div>`).join('')}
     </section>` : '';
   // whoever has entered no evening yet is asked for that, too
-  const callBox = !person.regie && !evenings ? `<div class="box important callout">
+  const callBox = !person.regie && !onlyInformed(person) && !evenings ? `<div class="box important callout">
       <p><b>${t('mem.call_title')}</b></p>
       <p class="small muted">${t('mem.call_what')}</p>
       <a class="btn big" href="/theater/mit/zeiten">${t('mem.call_go')}</a>
     </div>` : '';
 
+  // directors and those only informed are in nothing and answer nothing
+  const aside = !!person.regie || onlyInformed(person);
   /* the whole plan: every fixed date from today, and the performances */
   const shareLines = [];
   const rows = [
     ...coming.map(x => ({ iso: x.iso, von: x.von || '', x })),
     ...(project.auffuehrungen?.liste || []).filter(a => a?.iso >= today).map(a => ({ iso: a.iso, von: a.von || '', show: a })),
+    // the dates in the house fill the list of whoever only follows the dates (the stage crew);
+    // the company finds them in the calendar
+    ...(onlyInformed(person) ? (project.theatertermine || []).filter(v => v?.iso >= today && VENUE_KINDS.includes(v.art))
+      .map(v => ({ iso: v.iso, von: v.von || '', house: v })) : []),
   ].sort((a, b) => (a.iso + a.von).localeCompare(b.iso + b.von)).map(r => {
     const d = day(r.iso);
+    if (r.house) {
+      const v = r.house, time = v.von && v.bis ? t('date.clock', { from: v.von, to: v.bis }) : v.von ? t('venue.from', { time: v.von }) : '';
+      return `<div class="home-item house ${h(v.art)}"><div class="home-date"><a class="home-link" href="${dayLink(r.iso)}">
+        <span class="home-day"><span class="small">${h(d.wd)}</span><b>${h(d.date)}</b></span>
+        <span class="home-what"><b>${h(v.text || t('venue.' + v.art))}</b><span class="small muted">${
+          [t('venue.' + v.art), time].filter(Boolean).map(h).join(' \u00b7 ')}</span></span></a></div></div>`;
+    }
     // the same line as plain text, for sharing the plan in a chat
     shareLines.push(r.show
       ? [`*${d.wd} ${d.date}* ${r.show.von || ''}`.trim(), t('show.title'), r.show.notiz].filter(Boolean).join(' \u00b7 ')
@@ -1813,30 +1841,30 @@ function memberPage(project, person, m, realSelf, opt = {}) {
     if (isEnsemble(x)) {
       const c = ensembleCount(project, x);
       who = c.nein.length ? t('ens.who_except', { names: c.nein.map(p => p.name || p.b).join(', ') }) : t('ens.who_all');
-      if (!person.regie && x.antworten?.[person.b] === 'nein') {
+      if (!aside && x.antworten?.[person.b] === 'nein') {
         badge = `<span class="tag">${t('ens.row_no')}</span>`;
         extra = `<div class="home-extra sorry"><b>${t('ens.sorry_title')}</b><span>${t('ens.sorry_what')}</span>${
           vote(x, 'ja', t('ens.back'), 'linkish')}</div>`;
-      } else if (!person.regie && opt.offen === x.probe_id) {
+      } else if (!aside && opt.offen === x.probe_id) {
         badge = `<span class="tag in">${t('home.badge_in')}</span>`;
         extra = `<div class="home-extra"><span class="small">${t('ens.in_hint')}</span>${
           vote(x, 'nein', t('ens.cannot'), 'quiet cannot')}<a class="small" href="/theater/mit#${anchor}">${t('ens.keep')}</a></div>`;
-      } else if (!person.regie) {
+      } else if (!aside) {
         badge = `<a class="tag in tap" href="/theater/mit?offen=${encodeURIComponent(x.probe_id)}#${anchor}">${t('home.badge_in')} \u25be</a>`;
       }
-    } else if (x.frei && !person.regie && x.abgesagt?.[person.b]) {
+    } else if (x.frei && !aside && x.abgesagt?.[person.b]) {
       // set for it, and said they cannot come
       badge = `<span class="tag">${t('ens.row_no')}</span>`;
       extra = `<div class="home-extra sorry"><b>${t('ens.sorry_title')}</b><span>${t('ens.sorry_what')}</span>${
         vote(x, 'ja', t('ens.back'), 'linkish')}</div>`;
-    } else if (x.frei && !person.regie && group.includes(person.b)) {
+    } else if (x.frei && !aside && group.includes(person.b)) {
       if (opt.offen === x.probe_id) {
         badge = `<span class="tag in">${t('home.badge_in')}</span>`;
         extra = `<div class="home-extra">${vote(x, 'nein', t('ens.cannot'), 'quiet cannot')}<a class="small" href="/theater/mit#${anchor}">${t('ens.keep')}</a></div>`;
       } else badge = `<a class="tag in tap" href="/theater/mit?offen=${encodeURIComponent(x.probe_id)}#${anchor}">${t('home.badge_in')} \u25be</a>`;
     } else {
       // only "in it" - nothing for the director, who is in every one
-      if (!person.regie && group.includes(person.b)) badge = `<span class="tag in">${t('home.badge_in')}</span>`;
+      if (!aside && group.includes(person.b)) badge = `<span class="tag in">${t('home.badge_in')}</span>`;
       who = x.frei ? '' : group.map(nameOf).join(', ');
     }
     return `<div class="home-item" id="${anchor}"><div class="home-date"><a class="home-link" href="${dayLink(x.iso)}">${when}
@@ -2448,7 +2476,7 @@ function myTimesPage(project, person, m, days, views, ics = '', opt = {}) {
   const entered = v.tage || {};
   const me = person.name || person.b;
   const director = !!opt.mayDirect;
-  const regieB = new Set((project.personen || []).filter(x => x.regie).map(x => x.b));
+  const regieB = new Set((project.personen || []).filter(x => x.regie || x.nur_info).map(x => x.b));
 
   const monatsName = new Intl.DateTimeFormat(L.locale, { month: 'long' });
   const wochenName = new Intl.DateTimeFormat(L.locale, { weekday: 'short' });
@@ -2499,19 +2527,25 @@ function myTimesPage(project, person, m, days, views, ics = '', opt = {}) {
     // a performance, read from the company's page: for everybody
     const show = vw.show;
     if (show) cls.push('auff');
+    // set building and others in the house: a line each, the text in the tip and the day panel
+    const house = vw.venue || [];
     const who = !date && others.length ? `<span class="who">${others.map((b, i) =>
       `<i${i >= 2 ? ' class="x"' : ''}>${h(label(b))}</i>`).join('')}${
       others.length > 2 ? `<i class="more">+${others.length - 2}</i>` : ''}</span>` : '';
-    const tip = (show ? t('show.title') + ' ' + show.von + (show.notiz ? ' ' + show.notiz : '') + (date || others.length ? ' \u00b7 ' : '') : '') +
+    const tip = house.map(v => t('venue.' + v.art) + ': ' + [v.von && v.bis ? v.von + '–' + v.bis : v.von ? t('venue.from', { time: v.von }) : '', v.text]
+        .filter(Boolean).join(' ') + ' \u00b7 ').join('') +
+      (show ? t('show.title') + ' ' + show.von + (show.notiz ? ' ' + show.notiz : '') + (date || others.length ? ' \u00b7 ' : '') : '') +
       (date ? (date.ensemble ? t('ens.title') : t('free.title', { who: date.names })) + ' ' + date.von + '–' + date.bis
       : others.map(b => names.get(b) || b).join(', '));
     return `<td class="${cls.join(' ')}" data-iso="${tg.iso}" data-edit="${editable ? 1 : 0}"
         data-past="${vw.past ? 1 : 0}" data-outside="${tg.outside ? 1 : 0}"
         data-mine="${e?.von ? h(e.von + '-' + e.bis) : ''}"
         data-fenster="${h(JSON.stringify(vw.windows || {}))}" data-nein="${h((vw.nein || []).join(','))}"${
-        show ? ` data-auff="${h(show.von + (show.notiz ? ' \u00b7 ' + show.notiz : ''))}"` : ''} title="${h(tip)}">
+        show ? ` data-auff="${h(show.von + (show.notiz ? ' \u00b7 ' + show.notiz : ''))}"` : ''}${
+        house.length ? ` data-haus="${h(JSON.stringify(house))}"` : ''} title="${h(tip)}">
       <span class="num">${tg.day}</span>
       ${show ? `<span class="auffz"><span class="fl">${t('show.title')} </span>${h(show.von)}</span>` : ''}
+      ${house.map(v => `<span class="hausz ${h(v.art)}"><span class="fl">${t('venue.short_' + v.art)} </span>${h(v.von || '\u2022')}</span>`).join('')}
       ${date ? `<span class="fix"><span class="fl">${t('kd.rehearsal')} </span>${h(date.von)}</span>` : who}
       <span class="time">${mineShown ? h(e.von + '–' + e.bis) : ''}</span>
       ${editable ? `<input type="hidden" name="t_${tg.iso}" value="${e?.von ? '1' : ''}">
@@ -2552,14 +2586,15 @@ function myTimesPage(project, person, m, days, views, ics = '', opt = {}) {
   for (const [iso, x] of Object.entries(views)) if (x.date) dates[iso] = { ...x.date, message: opt.messages?.[iso] || '' };
   const legend = [['fixed withme', 'my.lg_fixed_me'], ['fixed', 'my.lg_fixed'], ['me', 'my.lg_mine'],
     ['others', 'my.lg_others'], ['nein', 'my.lg_nein'], ['blocked', 'my.legend_blocked'], ['allfree', 'my.lg_allfree'],
-    ...(project.auffuehrungen?.liste?.length ? [['auff', 'show.legend']] : [])];
+    ...(project.auffuehrungen?.liste?.length ? [['auff', 'show.legend']] : []),
+    ...VENUE_KINDS.filter(art => (project.theatertermine || []).some(x => x?.art === art)).map(art => [art, 'venue.' + art])];
 
   return page({ title: t('my.title'), nav: navMember(project, person), tabbar: memberTabbar(project, person), body: `
     <p class="eyebrow">${h(project.titel)}</p>
     <h1>${t('my.title')}</h1>
     ${notice(m)}
 
-    ${person.regie ? `<div class="notice">${t('my.director_note')}</div>` : count ? '' : `<p class="muted">${t('my.nothing')}</p>`}
+    ${person.regie ? `<div class="notice">${t('my.director_note')}</div>` : onlyInformed(person) ? `<div class="notice">${t('my.info_note')}</div>` : count ? '' : `<p class="muted">${t('my.nothing')}</p>`}
 
     <form method="post" action="/theater/mit/zeiten" id="formular">
       <div class="pref small" id="zeitfenster">
@@ -2663,6 +2698,7 @@ function myTimesPage(project, person, m, days, views, ics = '', opt = {}) {
                 locked: ${js('my.locked')}, past: ${js('my.past_day')}, outside: ${js('my.outside')},
                 frei_title: ${js('free.panel_title')}, frei_nobody: ${js('free.nobody')}, frei_pick: ${js('free.pick')},
                 frei_leer: ${js('free.said_nothing')}, frei_all: ${js('free.all')}, frei_all_go: ${js('free.all_go')}, frei_discard: ${js('free.discard_confirm')}, show: ${js('show.title')},
+                haus_buehne: ${js('venue.buehne')}, haus_sonstiges: ${js('venue.sonstiges')}, haus_ab: ${JSON.stringify(t('venue.from', { time: '{time}' }))},
                 ens_count: ${js('ens.count')}, ens_row_no: ${js('ens.row_no')}, ens_row_open: ${js('ens.row_open')},
                 ens_cannot: ${js('ens.cannot')}, ens_back: ${js('ens.back')}, ens_sorry: ${js('ens.sorry_short')},
                 frei_name: ${js('free.title', { who: '#' })}, frei_what: ${js('free.what_label')},
@@ -2794,6 +2830,10 @@ function myTimesPage(project, person, m, days, views, ics = '', opt = {}) {
         tafel.innerHTML =
           '<b>' + d.toLocaleDateString(place, { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' }) + '</b>' +
           (td.dataset.auff ? '<div class="auff-zeile">' + esc(W.show) + ' ' + esc(td.dataset.auff) + '</div>' : '') +
+          JSON.parse(td.dataset.haus || '[]').map(function (v) {
+            return '<div class="haus-zeile ' + esc(v.art) + '"><b>' + esc(W['haus_' + v.art]) + '</b> ' +
+              esc(v.von && v.bis ? v.von + '\u2013' + v.bis : v.von ? W.haus_ab.replace('{time}', v.von) : '') + ' ' + esc(v.text) + '</div>';
+          }).join('') +
           (withProbe ? '<div class="tafeltabs" role="tablist">' +
             '<button type="button" role="tab" data-tab="probe">' + esc(W.tab_probe) + '</button>' +
             '<button type="button" role="tab" data-tab="zeit">' + esc(W.tab_avail) + '</button></div>' : '') +

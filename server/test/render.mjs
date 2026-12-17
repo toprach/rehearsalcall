@@ -415,6 +415,46 @@ for (const { code } of LANGUAGES) {
   console.log((ok ? '  ok    ' : '  FAIL  ') + 'struck day: no availability shown, neither the others\' nor mine');
   if (!ok) failures++;
 }
+// dates in the house: read from lines, shown in the calendar, the home of whoever is only informed, the feed;
+// the one only informed is in no ensemble rehearsal and asked for nothing
+{
+  const { readList, writeList } = await import('../theater/venue.mjs');
+  const today = '2026-12-17';
+  const tech = readList('buehne', 'Do 17.12.2026 15:00–20:00 Bühnenbild\n2.1. 09:00-10:00 Hinterbühne\nnonsense', today);
+  const other = readList('sonstiges', '18.12. ab 16:00 Gastspiel <Bühne>\n22.12. Konzert', today);
+  const house = { ...project, termine: [], verlauf: [], theatertermine: [...tech.list, ...other.list],
+    personen: [...project.personen, { id: 'p9', b: 'TECHNIK', name: 'Technik', token: 'tok9', nur_info: true }] };
+  const days = ['2026-12-17', '2026-12-18', '2026-12-19'].map(iso => { const d = new Date(iso + 'T00:00:00');
+    return { iso, day: d.getDate(), month: d.getMonth(), year: d.getFullYear(), weekday: d.getDay() }; });
+  const steps = [tech.list.length === 2 && tech.wrong.join() === 'nonsense' && tech.list[1].iso === '2027-01-02',
+    other.list[0].von === '16:00' && !other.list[0].bis && other.list[1].text === 'Konzert'];
+  const back = readList('buehne', writeList(house, 'buehne', n => 'Xx'), today);
+  steps.push(JSON.stringify(back.list) === JSON.stringify(tech.list));
+  const ens = ensembleEntry(house, '2099-01-01', '19:00', '22:00', '', 'E1');
+  steps.push(!ens.gruppe.includes('TECHNIK') && ens.gruppe.includes('OBERON') && !ensembleCount(house, ens).ja.some(x => x.b === 'TECHNIK'));
+  for (const lang of LANGUAGES) {
+    const A = views(lang, '/theater/mit/zeiten', {});
+    const v = dayView(house, house.personen[3], days);
+    const cal = A.myTimesPage(house, house.personen[3], null, days, v);
+    const cell = (cal.match(/<td class="[^"]*" data-iso="2026-12-18"[\s\S]*?<\/td>/) || [])[0] || '';
+    steps.push(v['2026-12-17'].venue?.[0]?.von === '15:00' && cell.includes('hausz sonstiges') && cell.includes('data-haus=') &&
+      !cell.includes('<Bühne>') && !/venue\.|undefined/.test(cal));
+    const H = views(lang, '/theater/mit', {});
+    const home = H.memberPage(house, house.personen[3], null, null);
+    const actor = H.memberPage(house, house.personen[0], null, null);
+    steps.push(home.includes('home-item house buehne') && home.includes('Gastspiel &lt;Bühne&gt;') && !home.includes('mem.call') &&
+      !actor.includes('home-item house') && !/venue\.|undefined/.test(home));
+    const P = views(lang, '/theater/projekt', { directorProject: house.id });
+    const pp = P.projectPage(house, null);
+    steps.push(pp.includes('value="theatertermine"') && pp.includes('15:00–20:00') && !/venue\.|undefined/.test(pp));
+  }
+  const ics = feedFor(house, house.personen[3], 'https://x.example');
+  steps.push(ics.includes('DTSTART:20261217T150000') && ics.includes('DTSTART;VALUE=DATE:20261222') &&
+    ics.includes('DTEND;VALUE=DATE:20261223') && /SUMMARY:Sonstige Termininfo: ab 16:00 Gastspiel/.test(ics));
+  const ok = steps.every(Boolean);
+  console.log((ok ? '  ok    ' : '  FAIL  ') + 'dates in the house: lines, calendar, home of the crew login, feed, not in the ensemble' + (ok ? '' : ' ' + JSON.stringify(steps)));
+  if (!ok) failures++;
+}
 console.log('  version ' + (ABOUT.version || '(none)'));
 console.log(failures ? `\n${failures} FAILED` : '\nall views render clean');
 process.exit(failures ? 1 : 0);

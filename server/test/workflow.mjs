@@ -219,6 +219,10 @@ for (const short of ['TESTPERSON', '<B>X</B>']) {
     if (short === 'TESTPERSON') {
       const c = await post('/theater/leute', { action: 'aendern', id, name: 'Renamed Person' });
       check('rename a person', good(c), say(c));
+      // only informed: a shared login for the stage crew - its personal link is shown, it is asked for nothing
+      const i = await post('/theater/leute', { action: 'aendern', id, name: 'Renamed Person', nur_info: '1' });
+      check('a person is set only informed, with a personal link', good(i) &&
+        /name="nur_info" value="1" checked/.test(i.text) && /\/theater\/ich\/[A-Za-z0-9_-]{16}/.test(i.text), say(i));
     }
     const d = await post('/theater/leute', { action: 'loeschen', id });
     check('remove ' + short, good(d), say(d));
@@ -594,6 +598,13 @@ for (const b of cast) {
   check('a page is read for performances', good(d) && new RegExp('value="' + BASE + '/theater/ueber"').test(d.text) && /\b0\b/.test(say(d)), say(d));
   d = await post('/theater/projekt', { action: 'auffuehrungen', url: '' });
   check('and the address can be taken away', good(d) && !/name="url" maxlength="2000" value="http/.test(d.text), say(d));
+  // dates in the theatre: one per line, a line without a date is named, the rest kept
+  d = await post('/theater/projekt', { action: 'theatertermine', buehne: '17.12.2099 15:00–20:00 Set <building>\nno date',
+                                       sonstiges: '18.12.2099 ab 16:00 Guests' });
+  check('dates in the theatre are saved, a line without a date is named', errorNotice(d) && /no date/.test(say(d)) &&
+    /15:00–20:00 Set &lt;building&gt;/.test(d.text) && /16:00 Guests/.test(d.text), say(d));
+  d = await post('/theater/projekt', { action: 'theatertermine', buehne: '', sonstiges: '' });
+  check('and taken away again', good(d) && !/Guests/.test(d.text), say(d));
   cookies = member;
   // Still signed in as the last cast member.
   d = await call('GET', '/theater/mit/termine');

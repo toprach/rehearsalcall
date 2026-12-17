@@ -121,6 +121,26 @@ export function feedFor(project, person, base) {
     }));
   }
 
+  // dates in the theatre that are not ours: set building, others on the stage. A
+  // time range makes a timed event; without an end it is a day, the start in the title.
+  for (const x of project.theatertermine || []) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(x?.iso || '') || !['buehne', 'sonstiges'].includes(x.art)) continue;
+    const timed = /^\d{2}:\d{2}$/.test(x.von || '') && /^\d{2}:\d{2}$/.test(x.bis || '') && x.bis > x.von;
+    const next = new Date(Date.UTC(+x.iso.slice(0, 4), +x.iso.slice(5, 7) - 1, +x.iso.slice(8, 10) + 1)).toISOString().slice(0, 10);
+    const from = !timed && /^\d{2}:\d{2}$/.test(x.von || '') ? t('venue.from', { time: x.von }) + ' ' : '';
+    lines.push(...event({
+      UID: project.id + '-haus-' + (x.id || x.iso) + '@rehearsalcall',
+      DTSTAMP: now,
+      ...(timed ? { DTSTART: stamp(x.iso, x.von), DTEND: stamp(x.iso, x.bis) }
+        : { 'DTSTART;VALUE=DATE': x.iso.replace(/-/g, ''), 'DTEND;VALUE=DATE': next.replace(/-/g, '') }),
+      SUMMARY: esc(t('venue.' + x.art) + ': ' + from + (x.text || '')),
+      DESCRIPTION: esc(t('venue.ics_what', { title: project.titel }) + '\n' + t('ics.open', { url: dayLink(x.iso) })),
+      URL: dayLink(x.iso),
+      // somebody else's date does not fill one's own calendar
+      TRANSP: x.art === 'sonstiges' ? 'TRANSPARENT' : null,
+    }));
+  }
+
   // the own evenings
   const v = project.verfuegbar?.[person.id] || {};
   for (const [iso, e] of Object.entries(v.tage || {})) {

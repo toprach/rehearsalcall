@@ -91,6 +91,31 @@ export function period(project) {
 export const showsOf = project => new Map((project?.auffuehrungen?.liste || [])
   .filter(x => x && /^\d{4}-\d{2}-\d{2}$/.test(x.iso)).map(x => [x.iso, x]));
 
+/* Dates in the theatre that are not rehearsals: set building and
+   technical work (art 'buehne'), and what else goes on in the house
+   (art 'sonstiges') - another company on the stage, a concert. The
+   director enters them; everybody sees them, by day, earliest first.
+   Stored as theatertermine: [{ id, art, iso, von?, bis?, text }]. */
+export const VENUE_KINDS = ['buehne', 'sonstiges'];
+export const venueOf = project => {
+  const out = new Map();
+  for (const x of project?.theatertermine || []) {
+    if (!x || !/^\d{4}-\d{2}-\d{2}$/.test(x.iso || '') || !VENUE_KINDS.includes(x.art)) continue;
+    if (!out.has(x.iso)) out.set(x.iso, []);
+    out.get(x.iso).push(x);
+  }
+  for (const list of out.values()) list.sort((a, b) => (a.von || '').localeCompare(b.von || ''));
+  return out;
+};
+
+/* Somebody who only follows the dates - the shared login of the stage
+   crew, say: sees everything, is no part of the company, is asked
+   for nothing and set for nothing. Stored as nur_info: true. */
+export const onlyInformed = x => !!(x && x.nur_info);
+/* Neither the directors (always there) nor those only informed are
+   asked when they can or counted in an ensemble rehearsal. */
+const outsideCompany = x => !!(x && (x.regie || x.nur_info));
+
 export function calendarDays(project) {
   const { start, end } = period(project);
   // the calendar reaches the last performance, at most a year ahead
@@ -304,7 +329,7 @@ export function freeEntry(project, iso, times, place, id) {
 export const isEnsemble = x => !!(x && x.ensemble);
 export function ensembleFill(project, entry) {
   if (!isEnsemble(entry)) return entry;
-  const company = (project.personen || []).filter(x => !x.regie).map(x => x.b);
+  const company = (project.personen || []).filter(x => !outsideCompany(x)).map(x => x.b);
   const nein = Object.fromEntries(Object.entries(entry.antworten || {}).filter(([b, v]) => v === 'nein' && company.includes(b)));
   const inIt = company.filter(b => !nein[b]);
   entry.antworten = nein;
@@ -351,7 +376,7 @@ export function cancelFree(entry, b, answer, today = isoDate(new Date())) {
 const ensembleView = (project, entry, person) => {
   const c = ensembleCount(project, entry);
   const row = a => x => ({ b: x.b, name: x.name || x.b, a });
-  return { ensemble: true, antwort: entry.antworten?.[person.b] || '', asked: !person.regie,
+  return { ensemble: true, antwort: entry.antworten?.[person.b] || '', asked: !outsideCompany(person),
            count: { ja: c.ja.length, nein: c.nein.length, offen: 0 },
            antworten: [...c.ja.map(row('ja')), ...c.nein.map(row('nein'))] };
 };
@@ -360,7 +385,7 @@ const ensembleView = (project, entry, person) => {
 export function ensembleCount(project, entry) {
   const out = { ja: [], nein: [], offen: [] };
   for (const x of project.personen || []) {
-    if (x.regie) continue;
+    if (outsideCompany(x)) continue;
     (entry.antworten?.[x.b] === 'nein' ? out.nein : out.ja).push(x);
   }
   return out;
@@ -376,7 +401,7 @@ export function freeChoices(project, entry) {
   const d = asDate(entry.iso);
   const out = [];
   for (const x of project.personen || []) {
-    if (x.regie) continue;
+    if (outsideCompany(x)) continue;
     const w = d ? windowOn(project.verfuegbar?.[x.id], d) : null;
     const z = entry.zeiten?.[x.b];
     let lo = w ? Math.ceil(w.from / 15) * 15 : null, hi = w ? Math.floor(Math.min(w.to, 23 * 60 + 45) / 15) * 15 : null;
@@ -455,6 +480,7 @@ export function oneDatePerDay(project) {
    takes its date from the history, where it may still be several. */
 export function dayView(project, person, days) {
   const shows = showsOf(project);
+  const venue = venueOf(project);
   const people = project.personen || [];
   const directors = directorsOf(project);
   const isDirector = directors.includes(person.b);
@@ -510,8 +536,10 @@ export function dayView(project, person, days) {
     // who said they cannot that day - the rest without a window gave nothing
     const nein = struck ? [] : people.filter(x => !directors.includes(x.b) && project.verfuegbar?.[x.id]?.tage?.[t.iso]?.nein).map(x => x.b);
     const show = shows.get(t.iso);
+    const house = venue.get(t.iso);
     out[t.iso] = { past: t.iso < today, outside: !!t.outside, blocked: struck, windows, nein, date,
-                   ...(show ? { show: { von: show.von, notiz: show.notiz || '' } } : {}) };
+                   ...(show ? { show: { von: show.von, notiz: show.notiz || '' } } : {}),
+                   ...(house ? { venue: house.map(x => ({ art: x.art, von: x.von || '', bis: x.bis || '', text: x.text || '' })) } : {}) };
   }
   return out;
 }

@@ -19,7 +19,9 @@ import * as S from './storage.mjs';
 import { views, h } from './views.mjs';
 import { fromHeader, isLanguage, language } from './texts.mjs';
 import { proposeDates, calendarDays, directorsOf, archivePast, freeEntry, freeNames, freeDetail,
-  oneDatePerDay, displayDays, dayView, ensembleEntry, answerEnsemble, isEnsemble, cancelFree } from './dates.mjs';
+  oneDatePerDay, displayDays, dayView, ensembleEntry, answerEnsemble, isEnsemble, cancelFree,
+  isoDate, VENUE_KINDS, onlyInformed } from './dates.mjs';
+import { readList } from './venue.mjs';
 import { peopleOf, summaryOf } from './plan.mjs';
 import { readForm } from './formdata.mjs';
 import * as B from './revise.mjs';
@@ -1288,7 +1290,7 @@ export async function handle(request, response, path) {
         const entry = (project.termine || []).find(t => t.probe_id === String(fields.probe || '') && t.frei);
         const answer = String(fields.antwort || '');
         const was = isEnsemble(entry) ? entry?.antworten?.[person.b] || '' : entry?.abgesagt?.[person.b] ? 'nein' : '';
-        if (person.regie || !entry || !(isEnsemble(entry) ? answerEnsemble(project, entry, person.b, answer)
+        if (person.regie || onlyInformed(person) || !entry || !(isEnsemble(entry) ? answerEnsemble(project, entry, person.b, answer)
                                                           : cancelFree(entry, person.b, answer)))
           return html(response, A.memberPage(project, person, { kind: 'error', key: 'ens.gone' }, realSelf));
         entry.geaendert = new Date().toISOString();
@@ -1858,6 +1860,17 @@ export async function handle(request, response, path) {
       return html(response, A.projectPage(fresh, a?.fehler ? { kind: 'error', key: a.fehler }
         : { kind: 'good', key: 'show.saved', values: { n: (a?.liste || []).length } }));
     }
+    if (String(fields.action) === 'theatertermine') {
+      const today = isoDate(new Date());
+      const read = VENUE_KINDS.map(art => readList(art, fields[art], today));
+      project.theatertermine = read.flatMap(r => r.list);
+      if (!project.theatertermine.length) delete project.theatertermine;
+      await S.write(project);
+      const wrong = read.flatMap(r => r.wrong);
+      return html(response, A.projectPage(project, wrong.length
+        ? { kind: 'error', key: 'venue.wrong', values: { n: read.reduce((k, r) => k + r.list.length, 0), lines: h(wrong.join(' / ')) } }
+        : { kind: 'good', key: 'venue.saved', values: { n: (project.theatertermine || []).length } }));
+    }
     if (String(fields.action) === 'akte') {
       const v = releaseActs(project, fields);
       await S.write(project);
@@ -2176,7 +2189,10 @@ export async function handle(request, response, path) {
         x.name = String(fields.name || '').trim().slice(0, 80);
         x.regie = fields.regie === '1';
         x.assistenz = fields.assistenz === '1';
+        // only informed and directing do not go together: a director is in everything
+        x.nur_info = fields.nur_info === '1' && !x.regie;
         if (!x.regie) delete x.regie;
+        if (!x.nur_info) delete x.nur_info;
         if (!x.assistenz) delete x.assistenz;
         m = { kind: 'good', key: 'r.name_saved', values: { p1: h(x.b) } };
       }

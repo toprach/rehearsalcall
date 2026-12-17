@@ -236,6 +236,14 @@ export const STYLE = uprightMedia(`
                         white-space:nowrap; text-overflow:ellipsis }
   .dot.auff { background:#5b2a86; border-color:#5b2a86 }
   .auff-zeile { margin:.3rem 0 .2rem; font-weight:700; color:#5b2a86 }
+  /* dates in the house that are not ours: set building (brown), anything else (grey) */
+  table.cal td .hausz { display:block; font-size:.55rem; line-height:1.2; font-weight:700; color:#fff; border-radius:2px;
+                        padding:0 .2rem; margin:.1rem 0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+  table.cal td .hausz.buehne, .dot.buehne { background:#8a4b0f; border-color:#8a4b0f }
+  table.cal td .hausz.sonstiges, .dot.sonstiges { background:#6b6b6b; border-color:#6b6b6b }
+  .haus-zeile { margin:.2rem 0; font-size:.9rem } .haus-zeile b { color:#8a4b0f } .haus-zeile.sonstiges b { color:#6b6b6b }
+  html[data-theme="dark"] .haus-zeile b { color:#e0a96d } html[data-theme="dark"] .haus-zeile.sonstiges b { color:#bbb }
+  .home-item.house.buehne { box-shadow:inset 3px 0 0 #8a4b0f } .home-item.house.sonstiges { box-shadow:inset 3px 0 0 #6b6b6b }
   html[data-theme="dark"] .auff-zeile { color:#c9a4ea }
   table.cal td.fixed .fix { display:block; font-size:.62rem; line-height:1.2; font-weight:700; color:#fff;
     white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin:.1rem 0 }
@@ -258,7 +266,7 @@ export const STYLE = uprightMedia(`
   table.cal td .who i.more { display:none }
   /* a phone has room for two names, the start of a date, and no own time (the red frame says it) */
   @media (max-width:640px) { table.cal td .who i.x { display:none } table.cal td .who i.more { display:block }
-    table.cal td .fix .fl, table.cal td .auffz .fl { display:none } table.cal td.day .time { display:none } }
+    table.cal td .fix .fl, table.cal td .auffz .fl, table.cal td .hausz .fl { display:none } table.cal td.day .time { display:none } }
   .calegend { display:grid; grid-template-columns:repeat(auto-fill, minmax(11rem, 1fr)); gap:.3rem .8rem; margin:.6rem 0 1rem; color:var(--muted) }
   .calegend > div { display:flex; align-items:center; gap:.5rem }
   .zeigen { margin:.4rem 0 .6rem }
