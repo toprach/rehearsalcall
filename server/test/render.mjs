@@ -294,9 +294,10 @@ for (const { code } of LANGUAGES) {
     plain.includes('offen=F-a1b2c3') && count(freeOpen) === 1 && freeOpen.includes('Ich kann leider nicht.') &&
     count(freeOut) === 1 && freeOut.includes('Schade, Sie werden uns fehlen!') && !freeOut.includes('offen=F-a1b2c3') &&
     assist.includes('name="text"') && assist.includes('offen=F-e1e2e3');
-  // the whole plan as text for WhatsApp: heading, one line per date with time, title and place
+  // the whole plan as text for WhatsApp: heading, one line per date with sign, time, title and place
   const wa = decodeURIComponent((plain.match(/href="https:\/\/wa\.me\/\?text=([^"]*)"/) || [])[1] || '');
-  const waOk = wa.startsWith('Aktueller Probenplan:\n\n*') && wa.includes('Ensemble-Probe') && /\* \d\d:\d\d–\d\d:\d\d Uhr · /.test(wa) &&
+  // each line starts with the sign of its kind
+  const waOk = /^Aktueller Probenplan:\n\n(\u{1F3AD}|\u{1F39F}\uFE0F) \*/u.test(wa) && wa.includes('Ensemble-Probe') && /\* \d\d:\d\d–\d\d:\d\d Uhr · /.test(wa) &&
     wa.includes('AUFFÜHRUNG') && plain.includes('&gt; WhatsApp');
   console.log((waOk ? '  ok    ' : '  FAIL  ') + 'start page: the plan shared to WhatsApp');
   if (!waOk) failures++;
@@ -442,7 +443,7 @@ for (const { code } of LANGUAGES) {
     const H = views(lang, '/theater/mit', {});
     const home = H.memberPage(house, house.personen[3], null, null);
     const actor = H.memberPage(house, house.personen[0], null, null);
-    steps.push(home.includes('home-item house buehne') && home.includes('Gastspiel &lt;Bühne&gt;') && !home.includes('mem.call') &&
+    steps.push(home.includes('home-item house buehne') && home.includes('<span class="kind" aria-hidden="true">\u{1F528}</span>') && home.includes('Gastspiel &lt;Bühne&gt;') && !home.includes('mem.call') &&
       !actor.includes('home-item house') && !/venue\.|undefined/.test(home));
     const P = views(lang, '/theater/projekt', { directorProject: house.id });
     const pp = P.projectPage(house, null);

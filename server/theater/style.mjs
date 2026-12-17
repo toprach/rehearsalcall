@@ -243,7 +243,14 @@ export const STYLE = uprightMedia(`
   table.cal td .hausz.sonstiges, .dot.sonstiges { background:#6b6b6b; border-color:#6b6b6b }
   .haus-zeile { margin:.2rem 0; font-size:.9rem } .haus-zeile b { color:#8a4b0f } .haus-zeile.sonstiges b { color:#6b6b6b }
   html[data-theme="dark"] .haus-zeile b { color:#e0a96d } html[data-theme="dark"] .haus-zeile.sonstiges b { color:#bbb }
-  .home-item.house.buehne { box-shadow:inset 3px 0 0 #8a4b0f } .home-item.house.sonstiges { box-shadow:inset 3px 0 0 #6b6b6b }
+  /* the list of dates: each kind its colour (bar, tint, title) and its sign */
+  .home-item.probe { box-shadow:inset 3px 0 0 #1f5e36; background:rgba(31,94,54,.05) }
+  .home-item.probe .home-what > b { color:#1f5e36 } html[data-theme="dark"] .home-item.probe .home-what > b { color:#8fd0a5 }
+  .home-item.house.buehne { box-shadow:inset 3px 0 0 #8a4b0f; background:rgba(138,75,15,.07) }
+  .home-item.house.buehne .home-what > b { color:#8a4b0f } html[data-theme="dark"] .home-item.house.buehne .home-what > b { color:#e0a96d }
+  .home-item.house.sonstiges { box-shadow:inset 3px 0 0 #6b6b6b; background:rgba(107,107,107,.07) }
+  .home-item.house.sonstiges .home-what > b { color:#555 } html[data-theme="dark"] .home-item.house.sonstiges .home-what > b { color:#bbb }
+  .home-what .kind { display:inline-block; width:1.5em; font-weight:400 }
   html[data-theme="dark"] .auff-zeile { color:#c9a4ea }
   table.cal td.fixed .fix { display:block; font-size:.62rem; line-height:1.2; font-weight:700; color:#fff;
     white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin:.1rem 0 }

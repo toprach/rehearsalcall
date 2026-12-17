@@ -1486,6 +1486,9 @@ function audiobookPage(p, { voices, people, jobState, rehearsals, models, acts }
     </form>`}`}` });
 }
 
+/* The sign of each kind of date, in the list of dates and in a shared plan. */
+const KIND_SIGN = { probe: '\u{1F3AD}', buehne: '\u{1F528}', show: '\u{1F39F}\uFE0F', sonstiges: '\u2139\uFE0F' };
+
 function companyPage(p, m, base) {
   const fromPlan = new Set();
   for (const pr of p.plan?.proben || []) for (const b of pr.gruppe) fromPlan.add(b);
@@ -1804,6 +1807,8 @@ function memberPage(project, person, m, realSelf, opt = {}) {
       <a class="btn big" href="/theater/mit/zeiten">${t('mem.call_go')}</a>
     </div>` : '';
 
+  // each kind of date its colour and its sign: rehearsal, set building, performance, other
+  const sign = kind => `<span class="kind" aria-hidden="true">${KIND_SIGN[kind]}</span>`;
   // directors and those only informed are in nothing and answer nothing
   const aside = !!person.regie || onlyInformed(person);
   /* the whole plan: every fixed date from today, and the performances */
@@ -1821,17 +1826,17 @@ function memberPage(project, person, m, realSelf, opt = {}) {
       const v = r.house, time = v.von && v.bis ? t('date.clock', { from: v.von, to: v.bis }) : v.von ? t('venue.from', { time: v.von }) : '';
       return `<div class="home-item house ${h(v.art)}"><div class="home-date"><a class="home-link" href="${dayLink(r.iso)}">
         <span class="home-day"><span class="small">${h(d.wd)}</span><b>${h(d.date)}</b></span>
-        <span class="home-what"><b>${h(v.text || t('venue.' + v.art))}</b><span class="small muted">${
+        <span class="home-what"><b>${sign(v.art)}${h(v.text || t('venue.' + v.art))}</b><span class="small muted">${
           [t('venue.' + v.art), time].filter(Boolean).map(h).join(' \u00b7 ')}</span></span></a></div></div>`;
     }
     // the same line as plain text, for sharing the plan in a chat
     shareLines.push(r.show
-      ? [`*${d.wd} ${d.date}* ${r.show.von || ''}`.trim(), t('show.title'), r.show.notiz].filter(Boolean).join(' \u00b7 ')
-      : [`*${d.wd} ${d.date}* ${r.x.von && r.x.bis ? t('date.clock', { from: r.x.von, to: r.x.bis }) : ''}`.trim(),
+      ? KIND_SIGN.show + ' ' + [`*${d.wd} ${d.date}* ${r.show.von || ''}`.trim(), t('show.title'), r.show.notiz].filter(Boolean).join(' \u00b7 ')
+      : KIND_SIGN.probe + ' ' + [`*${d.wd} ${d.date}* ${r.x.von && r.x.bis ? t('date.clock', { from: r.x.von, to: r.x.bis }) : ''}`.trim(),
           titleOf(r.x), r.x.ort].filter(Boolean).join(' \u00b7 '));
     const when = `<span class="home-day"><span class="small">${h(d.wd)}</span><b>${h(d.date)}</b></span>`;
     if (r.show) return `<div class="home-item show"><div class="home-date"><a class="home-link" href="${dayLink(r.iso)}">${when}
-        <span class="home-what"><b>${t('show.title')} ${h(r.show.von)}</b>${
+        <span class="home-what"><b>${sign('show')}${t('show.title')} ${h(r.show.von)}</b>${
           r.show.notiz ? `<span class="small muted">${h(r.show.notiz)}</span>` : ''}</span></a></div></div>`;
     const x = r.x;
     const group = x.gruppe || plan.find(p => p.id === x.probe_id)?.gruppe || [];
@@ -1867,8 +1872,8 @@ function memberPage(project, person, m, realSelf, opt = {}) {
       if (!aside && group.includes(person.b)) badge = `<span class="tag in">${t('home.badge_in')}</span>`;
       who = x.frei ? '' : group.map(nameOf).join(', ');
     }
-    return `<div class="home-item" id="${anchor}"><div class="home-date"><a class="home-link" href="${dayLink(x.iso)}">${when}
-        <span class="home-what"><b>${h(titleOf(x)).replace(/\+/g, '+<wbr>')}</b><span class="small muted">${
+    return `<div class="home-item probe" id="${anchor}"><div class="home-date"><a class="home-link" href="${dayLink(x.iso)}">${when}
+        <span class="home-what"><b>${sign('probe')}${h(titleOf(x)).replace(/\+/g, '+<wbr>')}</b><span class="small muted">${
           t('date.clock', { from: h(own?.von || x.von || ''), to: h(own?.bis || x.bis || '') })}${x.ort ? ' \u00b7 ' + h(x.ort) : ''}</span>${
           x.inhalt ? `<span class="small">${h(x.inhalt)}</span>` : ''}${who ? `<span class="small muted">${h(who)}</span>` : ''}</span></a>
         ${badge}</div>${extra}</div>`;
